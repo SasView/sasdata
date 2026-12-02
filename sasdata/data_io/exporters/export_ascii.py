@@ -23,6 +23,7 @@ from typing import ClassVar
 
 import numpy as np
 
+import sasdata._version as version
 from sasdata.data import SasMeasurement
 from sasdata.data_io.exporter import Exporter
 from sasdata.dataset_types import one_dim, three_dim, two_dim
@@ -71,7 +72,7 @@ class DelimitedTextExporter(Exporter, register=False):
         metadata = datum.metadata
         lines = [
             f"# {datum.name}",
-            f"# Exported by sasdata as {datum.dataset_type.name} data",
+            f"# Exported by sasdata v{version} as {datum.dataset_type.name} data",
         ]
         if metadata.title:
             lines.append(f"# Title: {metadata.title}")
@@ -116,10 +117,10 @@ class DelimitedTextExporter(Exporter, register=False):
 
 class AsciiExporter(DelimitedTextExporter):
     """
-    Exporter for whitespace separated multi-column ASCII files. Supports 1D and 2D data, one dataset per file.
+    Exporter for whitespace separated multi-column ASCII files. Supports 1D, 2D, and 3D data, one dataset per file.
 
-    SasView chooses how to read text files from their extension, so 1D data should be saved as ``.txt`` and 2D data as
-    ``.dat`` for SasView to read it back. The sasdata importer reads either from the column headings.
+    SasView chooses how to read text files from their extension, so 1D data should be saved as ``.txt`` and 2D/3D data
+    as ``.dat`` for SasView to read it back. The sasdata importer reads either from the column headings.
     """
 
     name = "ASCII"

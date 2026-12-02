@@ -108,14 +108,17 @@ class Exporter:
         given, from the extension of ``path``.
         """
         exporters = cls.exporters()
-        if isinstance(name, type):
-            return name if issubclass(name, Exporter) and name in exporters else None
+        if isinstance(name, Exporter):
+            # Base Exporter - check it's been registered, otherwise fall through
+            if name in exporters:
+                return type(name)
         if name is not None:
+            # String name for the exporter passed to the method
             wanted = name.strip().lower()
             for exporter in exporters:
                 if wanted in (n.lower() for n in (exporter.name, *exporter.aliases)):
                     return exporter
-            return None
+        # If the checks above don't work, check the desired file extension against the registered options
         if path is not None:
             extension = Path(path).suffix.lower()
             for exporter in exporters:
@@ -224,18 +227,14 @@ class Exporter:
             raise ExportError("\n".join(errors))
 
     def _select_exporter(self, path: Path_Type, exporter: str | type["Exporter"] | None) -> type["Exporter"]:
-        if exporter is not None:
-            selected = self.find_exporter(name=exporter)
-            if selected is None:
-                known = ", ".join(e.name for e in self.exporters())
-                raise ExportError(f'Unknown exporter "{exporter}". Known exporters are: {known}.')
-            return selected
-        if type(self) is not Exporter:
-            return type(self)
-        selected = self.find_exporter(path=path)
+        select_by_exporter = exporter is not None
+        selected = self.find_exporter(name=exporter) if select_by_exporter else self.find_exporter(path=path)
         if selected is None:
-            raise ExportError(f'Unable to determine the export format from the extension of "{path}". '
-                              f'Choose an exporter or use one of: {", ".join(all_extensions())}.')
+            known = ", ".join(e.name for e in self.exporters())
+            msg_exporter = f'Unknown exporter "{exporter}". Known exporters are: {known}.'
+            msg_path = (f'Unable to determine the export format from the extension of "{path}". ' +
+                        f'Choose an exporter or use one of: {", ".join(all_extensions())}.')
+            raise ExportError(msg_exporter if select_by_exporter else msg_path)
         return selected
 
     def _write_safely(self, data: dict[str, SasMeasurement], file: Path):
