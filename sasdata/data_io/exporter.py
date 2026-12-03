@@ -109,23 +109,27 @@ class Exporter:
         """
         exporters = cls.exporters()
         if isinstance(name, Exporter):
-            # Base Exporter - check it's been registered, otherwise fall through
-            if name in exporters:
-                return type(name)
+            # An exporter instance was passed: use its class
+            name = type(name)
+        if isinstance(name, type):
+            # An exporter class was passed: it must be a registered child of Exporter
+            return name if issubclass(name, Exporter) and name in exporters else None
         if name is not None:
-            # String name for the exporter passed to the method
+            # The name (or an alias) of the exporter was passed
             wanted = name.strip().lower()
             for exporter in exporters:
                 if wanted in (n.lower() for n in (exporter.name, *exporter.aliases)):
                     return exporter
-        # If the checks above don't work, check the desired file extension against the registered options
+            return None
+        if cls is not Exporter:
+            # Called on a child exporter (or an instance of one): use it, whatever the file extension
+            return cls if cls in exporters else None
         if path is not None:
             extension = Path(path).suffix.lower()
             for exporter in exporters:
                 if extension in exporter.extensions:
                     return exporter
         return None
-
     # ------------------------------------------------------------------------------------------------------------------
     # Validation
     # ------------------------------------------------------------------------------------------------------------------

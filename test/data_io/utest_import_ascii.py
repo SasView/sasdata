@@ -265,7 +265,7 @@ def test_guess_params_honours_requested_dataset_type(tmp_path):
     filename.write_text(THREE_COLUMN_DATA)
     params = guess_params_from_filename(str(filename), one_dim)
     assert params.dataset_type is one_dim
-    data = load_data(params)[0]
+    data = AsciiImporter(params=params).load_data()['data.dat']
     assert data.dataset_type is one_dim
     assert data["Q"].value == pytest.approx([0.01, 0.02, 0.03])
     assert data["I"].value == pytest.approx([100, 90, 80])
@@ -382,7 +382,7 @@ SAXSESS_DATA = "\r".join(
 def test_saxsess_header_lines_are_not_read_as_data(tmp_path):
     filename = tmp_path / "beam_profile.DAT"
     filename.write_bytes(SAXSESS_DATA.encode())
-    data = load_data_default_params(str(filename))[0]
+    data = AsciiImporter().load_data(str(filename))["beam_profile.DAT"]
     assert data.dataset_type is one_dim
     assert data["Q"].value == pytest.approx([0.0754396, 0.150879, 0.226319, 0.301758])
     assert data["I"].value == pytest.approx([0.975440, 0.975745, 0.975473, 0.974517])
