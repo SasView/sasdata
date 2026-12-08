@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from sasdata.data_io.importer import Importer
-from sasdata.data_io.importers import AsciiImporter, HDF5Importer, SesansImporter, XmlImporter
+from sasdata.data_io.importers import AsciiImporter, HDF5Importer, PdhImporter, SesansImporter, XmlImporter
 from sasdata.dataloader.data_info import Data1D, DataInfo, plottable_1D
 from sasdata.dataloader.filereader import FileReader
 from sasdata.dataloader.loader import Loader
@@ -135,7 +135,7 @@ class TestImporterClass:
     @pytest.mark.parametrize("filename, expected_importer", [
         ("TestExtensions.xml", XmlImporter),
         ("FEB18012.ASC", AsciiImporter),
-        ("Anton-Paar.pdh", AsciiImporter),
+        ("Anton-Paar.pdh", PdhImporter),
         ("ascii_test_1.txt", AsciiImporter),
         ("MAR07232_rest.h5", HDF5Importer),
         ("nans_in_2d_data.DAT", AsciiImporter),
