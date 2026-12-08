@@ -7,9 +7,10 @@ them, so :meth:`Importer.find_importer` can select the correct one from the cont
 
 from sasdata.data_io.importers.import_ascii import AsciiImporter
 from sasdata.data_io.importers.import_hdf5 import HDF5Importer
+from sasdata.data_io.importers.import_pdh import PdhImporter
 from sasdata.data_io.importers.import_sesans import SesansImporter
 from sasdata.data_io.importers.import_xml import XmlImporter
 
 __all__ = [
-    'AsciiImporter', 'HDF5Importer', 'SesansImporter', 'XmlImporter',
+    'AsciiImporter', 'HDF5Importer', 'PdhImporter', 'SesansImporter', 'XmlImporter',
 ]
