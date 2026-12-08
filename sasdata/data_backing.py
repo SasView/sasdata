@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Self, TypeVar
 
@@ -68,6 +68,8 @@ class Dataset[DataType]:
 class Group:
     name: str
     children: dict[str, Self | Dataset]
+    # The attributes of the group, which for NXcanSAS data say how its datasets fit together (I_axes, mask, ...)
+    attributes: dict[str, Self | str] = field(default_factory=dict)
 
     def summary(self, indent_amount: int=0, indent="  "):
         s = f"{indent*indent_amount}{self.name.split("/")[-1]}:\n"
