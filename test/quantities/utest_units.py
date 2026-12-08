@@ -130,3 +130,14 @@ def test_unit_operations():
     assert str((slice / pizza) ** 2) == "Slice^2 Pizza^-2"
 
     assert str(pie**0.5) == "Pie^0.5"  # A valid unit, because pie are square
+
+
+def test_pixel_is_not_dimensionless():
+    from sasdata.quantities.unit_parser import parse
+
+    pixel = parse("px")
+    assert pixel == units.pixels
+    assert pixel != units.none
+    assert not pixel.equivalent(units.none)
+    assert parse("1/px").equivalent(units.pixels ** -1)
+    assert parse("mm/px").dimensions != units.millimeters.dimensions
