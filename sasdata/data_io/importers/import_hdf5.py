@@ -41,10 +41,35 @@ test_file = "../../../sasdata/example_data/2d_data/BAM_2D.h5"
 logger = logging.getLogger(__name__)
 
 
+def decode_attribute(value):
+    """
+    Give an attribute as text if it is text. HDF5 can store strings with a variable length (h5py gives ``str``) or with a
+    fixed length (h5py gives ``bytes``), and arrays of either, so the same file written by different software may give
+    different types. Anything that is not a string is returned unchanged.
+    """
+    if isinstance(value, bytes):  # includes np.bytes_
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, np.ndarray) and value.dtype.kind in ("S", "O"):
+        return np.array([decode_attribute(item) for item in value.ravel()], dtype=object).reshape(value.shape)
+    return value
+
+
+def attributes_of(node) -> dict:
+    """All the attributes of an HDF5 group or dataset, with strings decoded."""
+    return {name: decode_attribute(node.attrs[name]) for name in node.attrs}
+
+
+def is_string_dtype(dtype) -> bool:
+    """True for fixed length strings and variable length strings."""
+    if dtype.kind in ("S", "U"):
+        return True
+    return dtype.kind == "O" and bool(dtype.metadata) and dtype.metadata.get("vlen") in (str, bytes)
+
+
 def recurse_hdf5(hdf5_entry):
     if isinstance(hdf5_entry, HDF5Dataset):
 
-        attributes = {name: hdf5_entry.attrs[name] for name in hdf5_entry.attrs}
+        attributes = attributes_of(hdf5_entry)
 
         if isinstance(hdf5_entry.dtype, np.dtypes.BytesDType):
             data = hdf5_entry[()][0].decode("utf-8")
@@ -64,7 +89,7 @@ def recurse_hdf5(hdf5_entry):
         return SASDataGroup(
             name=hdf5_entry.name,
             children={key: recurse_hdf5(hdf5_entry[key]) for key in hdf5_entry.keys()},
-            attributes={name: hdf5_entry.attrs[name] for name in hdf5_entry.attrs},
+            attributes=attributes_of(hdf5_entry),
         )
 
     else:
@@ -265,11 +290,9 @@ def choose_dataset_type(data_contents: dict[str, Quantity], axes: list[str]):
 def get_canSAS_class(node : HDF5Group) -> str | None:
     # Check if attribute exists
     if "canSAS_class" in node.attrs:
-        cls = node.attrs["canSAS_class"]
-        return cls
+        return decode_attribute(node.attrs["canSAS_class"])
     elif "NX_class" in node.attrs:
-        cls = node.attrs["NX_class"]
-        cls = NX2SAS_class(cls)
+        cls = NX2SAS_class(decode_attribute(node.attrs["NX_class"]))
         # note that sastransmission groups have a
         # NX_class of NXdata but a canSAS_class of SAStransmission_spectrum
         # which is ambiguous because then how can one tell if it is a SASdata
@@ -316,7 +339,7 @@ def find_canSAS_key(node: HDF5Group, canSAS_class: str):
     matches = []
 
     for key, item in node.items():
-        if item.attrs.get("canSAS_class") == canSAS_class:
+        if decode_attribute(item.attrs.get("canSAS_class")) == canSAS_class:
             matches.append(key)
 
     return matches
@@ -324,7 +347,7 @@ def find_canSAS_key(node: HDF5Group, canSAS_class: str):
 def parse_quantity(node : HDF5Group) -> Quantity[float]:
     """Pull a single quantity with units out of an HDF5 node"""
     magnitude = parse_float(node)
-    unit = node.attrs["units"]
+    unit = decode_attribute(node.attrs["units"])
     return Quantity(magnitude, parse(unit))
 
 def parse_string(node : HDF5Group) -> str:
@@ -352,7 +375,7 @@ def opt_parse[T](node: HDF5Group, key: str, subparser: Callable[[HDF5Group], T],
 def attr_parse(node: HDF5Group, key: str) -> str | None:
     """Parse an attribute if it is present"""
     if key in node.attrs:
-        return node.attrs[key]
+        return decode_attribute(node.attrs[key])
     return None
 
 
@@ -498,12 +521,12 @@ def load_raw(node: HDF5Group | HDF5Dataset) -> MetaNode:
     name = node.name.split("/")[-1]
     match node:
         case HDF5Group():
-            attrib = {a: node.attrs[a] for a in node.attrs}
+            attrib = attributes_of(node)
             contents = [load_raw(node[v]) for v in node]
             return MetaNode(name=name, attrs=attrib, contents=contents)
         case HDF5Dataset(dtype=dt):
-            attrib = {a: node.attrs[a] for a in node.attrs}
-            if (str(dt).startswith("|S")):
+            attrib = attributes_of(node)
+            if is_string_dtype(dt):
                 if "units" in attrib:
                     contents = parse_string(node)
                 else:
@@ -623,7 +646,7 @@ class HDF5Importer(Importer):
                         ]
 
                 entry_key = (
-                    entry.attrs["sasview_key"]
+                    decode_attribute(entry.attrs["sasview_key"])
                     if "sasview_key" in entry.attrs
                     else root_key
                 )
