@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -63,6 +64,7 @@ def recurse_hdf5(hdf5_entry):
         return SASDataGroup(
             name=hdf5_entry.name,
             children={key: recurse_hdf5(hdf5_entry[key]) for key in hdf5_entry.keys()},
+            attributes={name: hdf5_entry.attrs[name] for name in hdf5_entry.attrs},
         )
 
     else:
@@ -72,6 +74,77 @@ def recurse_hdf5(hdf5_entry):
 
 
 GET_UNITS_FROM_ELSEWHERE = units.meters
+
+# The components of a vector quantity that is stored as one dataset (e.g. Q holding Qx, Qy and Qz), in the order they
+# are stored in the file.
+VECTOR_COMPONENTS = ("x", "y", "z")
+
+
+def attribute_names(value) -> list[str]:
+    """
+    The names held in an attribute of a data group. These may be a single string, a comma separated string (``"Q,Q"``)
+    or an array of strings (``["Q", "Q"]``), and h5py may give any of them as bytes.
+    """
+    if value is None:
+        return []
+    names: list[str] = []
+    for item in np.atleast_1d(value).ravel().tolist():
+        if isinstance(item, bytes):
+            item = item.decode("utf-8", errors="replace")
+        names.extend(part.strip() for part in str(item).split(",") if part.strip())
+    return names
+
+
+def data_axes(node: SASDataGroup) -> list[str]:
+    """The names of the axes of the signal in a data group, in order, with repeats (``["Q", "Q"]`` for 2D data)."""
+    for key in ("I_axes", "axes"):
+        if key in node.attributes:
+            return attribute_names(node.attributes[key])
+    return []
+
+
+def component_axis(shape: tuple[int, ...], signal_shape: tuple[int, ...] | None) -> int | None:
+    """The axis of an array along which the components of a vector are stored, so that removing it leaves the shape of
+    the signal. Returns None if the shape doesn't fit."""
+    if signal_shape is None:
+        return 0 if len(shape) > 1 else None
+    if len(shape) != len(signal_shape) + 1:
+        return None
+    for axis in range(len(shape)):
+        if tuple(shape[:axis]) + tuple(shape[axis + 1:]) == tuple(signal_shape):
+            return axis
+    return None
+
+
+def split_vector(name: str, quantity: Quantity, count: int, signal_shape, id_header) -> dict[str, Quantity]:
+    """
+    Split a quantity holding the components of a vector (Qx, Qy, Qz in that order, along an axis of the array) into
+    one quantity for each component. ``count`` is the number of times the name is given in the axes of the signal, which
+    is the number of components that must be present.
+    """
+    values = np.asarray(quantity.value)
+    axis = component_axis(values.shape, signal_shape)
+    if axis is None:
+        raise ValueError(
+            f"{name} is given {count} times in the axes of the data, so it must hold {count} components, "
+            f"but its shape {values.shape} does not fit the shape of the data {signal_shape}"
+        )
+    components = np.moveaxis(values, axis, 0)
+    if not count <= components.shape[0] <= len(VECTOR_COMPONENTS):
+        raise ValueError(
+            f"{name} is given {count} times in the axes of the data, but holds {components.shape[0]} components"
+        )
+    errors = np.moveaxis(np.asarray(quantity.standard_error.value), axis, 0) if quantity.has_error else None
+    split: dict[str, Quantity] = {}
+    for index in range(components.shape[0]):
+        suffix = VECTOR_COMPONENTS[index]
+        component = NamedQuantity(
+            name=f"{quantity.name}{suffix}", value=components[index], units=quantity.units, id_header=id_header
+        )
+        if errors is not None:
+            component = component.with_standard_error(Quantity(errors[index], quantity.units))
+        split[f"{name}{suffix}"] = component
+    return split
 
 
 def connected_data(node: SASDataGroup, name_prefix="", metadata=None) -> dict[str, Quantity]:
@@ -83,6 +156,12 @@ def connected_data(node: SASDataGroup, name_prefix="", metadata=None) -> dict[st
     uncertainties = set()
     resolutions = set()
     entries = {}
+
+    # NXcanSAS says how the datasets fit together with attributes of the data group
+    signal_names = attribute_names(node.attributes.get("signal"))
+    signal_uncertainty = next(iter(attribute_names(
+        node.attributes.get("I_uncertainties", node.attributes.get("I_uncertainty"))
+    )), None)
 
     for name in node.children:
         child = node.children[name]
@@ -106,6 +185,10 @@ def connected_data(node: SASDataGroup, name_prefix="", metadata=None) -> dict[st
                 uncertainty_name = child.attributes["uncertainties"]
             uncertainty_map[name] = uncertainty_name
             uncertainties.add(uncertainty_name)
+        elif signal_uncertainty and name in signal_names:
+            # The uncertainty of the signal is only named by the group
+            uncertainty_map[name] = signal_uncertainty
+            uncertainties.add(signal_uncertainty)
         if "resolutions" in child.attributes:
             # A single name, or an array of names when there are several resolutions (e.g. slit smearing)
             for resolutions_name in np.atleast_1d(child.attributes["resolutions"]):
@@ -129,7 +212,53 @@ def connected_data(node: SASDataGroup, name_prefix="", metadata=None) -> dict[st
             else:
                 output[name] = entry
 
-    return output
+    return name_data_from_attributes(node, output, metadata.id_header if metadata is not None else "")
+
+
+def name_data_from_attributes(node: SASDataGroup, data: dict[str, Quantity], id_header="") -> dict[str, Quantity]:
+    """
+    Give the datasets of a data group the names used for the data (Q, I, mask, ...) according to the attributes of the
+    group, rather than the names the datasets happen to have in the file:
+
+    * ``signal`` names the dataset of the intensity, which is called I.
+    * ``mask`` names the dataset that says which points to ignore, which is called mask.
+    * ``I_axes`` names the dataset of each axis. If a name is repeated (``["Q", "Q"]``) then the dataset holds one
+      component of the vector for each time it is repeated, which are Qx, Qy and Qz in that order.
+    """
+    signal_names = attribute_names(node.attributes.get("signal"))
+    if signal_names and signal_names[0] in data and signal_names[0] != "I" and "I" not in data:
+        data["I"] = data.pop(signal_names[0])
+
+    mask_names = attribute_names(node.attributes.get("mask"))
+    if mask_names and mask_names[0] in data and "mask" not in data:
+        mask = data.pop(mask_names[0])
+        # A mask is only ever on or off, whatever units the file gives the dataset
+        data["mask"] = NamedQuantity(name=mask.name, value=mask.value, units=units.none, id_header=id_header)
+
+    signal_shape = np.shape(data["I"].value) if "I" in data else None
+    for axis, count in Counter(data_axes(node)).items():
+        if count > 1 and axis in data:
+            vector = data.pop(axis)
+            data.update(split_vector(axis, vector, count, signal_shape, id_header))
+
+    return data
+
+
+def choose_dataset_type(data_contents: dict[str, Quantity], axes: list[str]):
+    """Choose the dataset type from the axes of the data if they are known, otherwise from the quantities loaded."""
+    if axes and all(axis.startswith("Q") for axis in axes):
+        match len(axes):
+            case 1:
+                return one_dim
+            case 2:
+                return two_dim
+            case 3:
+                return three_dim
+    if "Qz" in data_contents:
+        return three_dim
+    if "Qy" in data_contents:
+        return two_dim
+    return one_dim
 
 ### Begin metadata parsing code
 
@@ -463,6 +592,7 @@ class HDF5Importer(Importer):
                 if not get_canSAS_class(entry) == 'SASentry':
                     continue
                 data_contents : dict[str, Quantity] = {}
+                axes: list[str] = []
 
                 entry_keys = entry.keys()
 
@@ -477,13 +607,9 @@ class HDF5Importer(Importer):
                     if get_canSAS_class(entry[key])=='SASdata':
                         datum = recurse_hdf5(component)
                         data_contents = connected_data(datum, str(filename), metadata)
+                        axes = data_axes(datum)
 
-                if "Qz" in data_contents:
-                    dataset_type = three_dim
-                elif "Qy" in data_contents:
-                    dataset_type = two_dim
-                else:
-                    dataset_type = one_dim
+                dataset_type = choose_dataset_type(data_contents, axes)
 
                 # Clean out the data from the metadata
                 ignore_data_in_metadata = dataset_type.required + dataset_type.optional
