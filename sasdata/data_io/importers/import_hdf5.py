@@ -517,6 +517,21 @@ def parse_process(node : HDF5Group) -> Process:
     notes = [parse_string(node[n]) for n in node if "note" in n]
     return Process(name=name, date=date, description=description, terms=terms, notes=notes)
 
+def raw_unitless_contents(node: HDF5Dataset) -> Quantity | str:
+    """
+    The contents of a dataset with no units, for the raw metadata. Consumers of the raw metadata expect each point to
+    be a string or a Quantity, and not a bare array.
+    Numbers are given as a Quantity with no units, with a single value instead of an array of one, and anything that
+    isn't a number as text.
+    """
+    data = np.asarray(node[()] if node.shape == () else node[:])
+    if data.dtype.kind not in "biuf":
+        return str(data.item()) if data.size == 1 else str(data.tolist())
+    if data.size == 1:
+        data = data.reshape(-1)[0]
+    return Quantity(data, units.none, id_header=node.name)
+
+
 def load_raw(node: HDF5Group | HDF5Dataset) -> MetaNode:
     name = node.name.split("/")[-1]
     match node:
@@ -536,7 +551,7 @@ def load_raw(node: HDF5Group | HDF5Dataset) -> MetaNode:
                     data = node[()] if node.shape == () else node[:]
                     contents = Quantity(data, parse(attrib["units"]), id_header=node.name)
                 else:
-                    contents = node[()] if node.shape == () else node[:]
+                    contents = raw_unitless_contents(node)
             return MetaNode(name=name, attrs=attrib, contents=contents)
         case _:
             raise RuntimeError(f"Cannot load raw data of type {type(node)}")
