@@ -13,6 +13,22 @@ from sasdata.metadata import DerivedMetadata, Metadata, MetadataEncoder
 from sasdata.quantities.quantity import Quantity
 
 
+def _rebuild_quantity(quantity: Quantity, reshape) -> Quantity:
+    """A copy of a quantity (and its standard error, if it has one) with its values passed through ``reshape``."""
+    error = reshape(np.asarray(quantity.standard_error.value)) if quantity.has_error else None
+    return type(quantity)(**_quantity_arguments(quantity, reshape(np.asarray(quantity.value)), error))
+
+
+def _quantity_arguments(quantity: Quantity, value, error) -> dict:
+    arguments = dict(value=value, units=quantity.units, standard_error=error, name=quantity.name)
+    arguments["id_header"] = quantity._id_header
+    if type(quantity) is not Quantity:
+        # Named quantities take their name as the hash seed, and have no other arguments
+        return arguments
+    arguments["hash_seed"] = quantity._hash_seed
+    return arguments
+
+
 class SasData:
     """General object containing data in the SasView ecosystem"""
 
@@ -82,7 +98,7 @@ class SasMeasurement(SasData):
         # validate data contents
         if not all([key in dataset_type.optional or key in dataset_type.required for key in data_contents]):
             raise ValueError(f"Columns don't match the dataset type: {[key for key in data_contents]}")
-        self._data_contents = data_contents
+        self._data_contents, self._shape = self._flatten(data_contents, dataset_type)
         self._verbose = verbose
 
         if metadata:
@@ -97,6 +113,57 @@ class SasMeasurement(SasData):
         # Components that need to be organised after creation
         self._mask = None  # TODO: fill out
         self.model_requirements = None  # TODO: fill out
+
+    @staticmethod
+    def _flatten(
+        data_contents: dict[str, Quantity], dataset_type: DatasetType
+    ) -> tuple[dict[str, Quantity], tuple[int, ...]]:
+        """
+        Data with more than one dimension (2D and 3D data) is stored as one dimensional arrays, so every such dataset
+        has the same layout whatever file it came from, and the shape of the data is kept separately.
+
+        Returns the contents, flattened, and the native shape of the data. Anything that doesn't have the same shape as
+        the intensity (e.g. a single value) is left alone.
+        """
+        reference = data_contents.get("I")
+        if reference is None and data_contents:
+            reference = next(iter(data_contents.values()))
+        shape = tuple(np.shape(reference.value)) if reference is not None else (0,)
+        if dataset_type not in (dataset_types.two_dim, dataset_types.three_dim) or len(shape) <= 1:
+            return data_contents, shape
+
+        flattened = {}
+        for key, quantity in data_contents.items():
+            if tuple(np.shape(quantity.value)) == shape:
+                quantity = _rebuild_quantity(quantity, np.ravel)
+            flattened[key] = quantity
+        return flattened, shape
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        """The shape the data had in its source (e.g. the detector grid for 2D data). Its arrays are all flat."""
+        return self._shape
+
+    @property
+    def is_flattened(self) -> bool:
+        """True if the data was stored with more than one dimension and has been flattened"""
+        return len(self._shape) > 1
+
+    def in_native_shape(self, key: str) -> Quantity:
+        """
+        The quantity called ``key`` (and its standard error) reshaped to the shape of the data in its source.
+        Quantities that don't have a value for every point, which were never flattened, are returned as they are.
+
+        The arrays are views of the stored data, not copies, so they should not be changed in place.
+        """
+        quantity = self._data_contents[key]
+        if self.is_flattened and np.size(quantity.value) == int(np.prod(self._shape)) and np.ndim(quantity.value) == 1:
+            return _rebuild_quantity(quantity, lambda values: np.reshape(values, self._shape))
+        return quantity
+
+    def native_contents(self) -> dict[str, Quantity]:
+        """All the quantities of the data in the shape of the source (see :meth:`in_native_shape`)"""
+        return {key: self.in_native_shape(key) for key in self._data_contents}
 
     # TODO: Handle the other data types.
     @property
