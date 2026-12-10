@@ -10,23 +10,25 @@ from sasdata import dataset_types
 from sasdata.abscissa import Abscissa
 from sasdata.dataset_types import DatasetType
 from sasdata.metadata import DerivedMetadata, Metadata, MetadataEncoder
-from sasdata.quantities.quantity import Quantity
+from sasdata.quantities.quantity import NamedQuantity, Quantity
 
 
 def _rebuild_quantity(quantity: Quantity, reshape) -> Quantity:
-    """A copy of a quantity (and its standard error, if it has one) with its values passed through ``reshape``."""
+    """
+    A copy of a quantity (and its standard error, if it has one) with its values passed through ``reshape``.
+    Named quantities stay named quantities. Anything else (including quantities derived from others, whose values are
+    calculated) becomes a plain quantity holding the values.
+    """
+    value = reshape(np.asarray(quantity.value))
     error = reshape(np.asarray(quantity.standard_error.value)) if quantity.has_error else None
-    return type(quantity)(**_quantity_arguments(quantity, reshape(np.asarray(quantity.value)), error))
-
-
-def _quantity_arguments(quantity: Quantity, value, error) -> dict:
-    arguments = dict(value=value, units=quantity.units, standard_error=error, name=quantity.name)
-    arguments["id_header"] = quantity._id_header
-    if type(quantity) is not Quantity:
-        # Named quantities take their name as the hash seed, and have no other arguments
-        return arguments
-    arguments["hash_seed"] = quantity._hash_seed
-    return arguments
+    if type(quantity) is NamedQuantity:
+        return NamedQuantity(
+            name=quantity.name, value=value, units=quantity.units, standard_error=error, id_header=quantity._id_header
+        )
+    return Quantity(
+        value, quantity.units, standard_error=error, hash_seed=quantity._hash_seed, name=quantity.name,
+        id_header=quantity._id_header,
+    )
 
 
 class SasData:
@@ -125,16 +127,31 @@ class SasMeasurement(SasData):
         Returns the contents, flattened, and the native shape of the data. Anything that doesn't have the same shape as
         the intensity (e.g. a single value) is left alone.
         """
-        reference = data_contents.get("I")
-        if reference is None and data_contents:
-            reference = next(iter(data_contents.values()))
-        shape = tuple(np.shape(reference.value)) if reference is not None else (0,)
+        # Contents that haven't been turned into quantities yet (e.g. dictionaries from JSON) can't be reshaped
+        quantities = {key: value for key, value in data_contents.items() if isinstance(value, Quantity)}
+        reference = quantities.get("I")
+        if reference is None and quantities:
+            reference = next(iter(quantities.values()))
+        shape = tuple(np.shape(reference.value)) if reference is not None else ()
         if dataset_type not in (dataset_types.two_dim, dataset_types.three_dim) or len(shape) <= 1:
             return data_contents, shape
 
+        # Axes can be given once along each dimension of a grid (Qx of length 2 and Qy of length 5 for 2 x 5 data).
+        # Every point needs a value of each axis to be flat, so those are expanded to the whole grid.
+        axes = [axis for axis in ("Qx", "Qy", "Qz") if axis in quantities][: len(shape)]
+        data_contents = dict(data_contents)
+        for dimension, axis in enumerate(axes):
+            quantity = quantities[axis]
+            if np.ndim(quantity.value) == 1 and np.shape(quantity.value)[0] == shape[dimension] != int(np.prod(shape)):
+                grid = [1] * len(shape)
+                grid[dimension] = shape[dimension]
+                data_contents[axis] = _rebuild_quantity(
+                    quantity, lambda values: np.broadcast_to(values.reshape(grid), shape)
+                )
+
         flattened = {}
         for key, quantity in data_contents.items():
-            if tuple(np.shape(quantity.value)) == shape:
+            if isinstance(quantity, Quantity) and tuple(np.shape(quantity.value)) == shape:
                 quantity = _rebuild_quantity(quantity, np.ravel)
             flattened[key] = quantity
         return flattened, shape
@@ -157,7 +174,7 @@ class SasMeasurement(SasData):
         The arrays are views of the stored data, not copies, so they should not be changed in place.
         """
         quantity = self._data_contents[key]
-        if self.is_flattened and np.size(quantity.value) == int(np.prod(self._shape)) and np.ndim(quantity.value) == 1:
+        if self.is_flattened and isinstance(quantity, Quantity) and np.size(quantity.value) == int(np.prod(self._shape)) and np.ndim(quantity.value) == 1:
             return _rebuild_quantity(quantity, lambda values: np.reshape(values, self._shape))
         return quantity
 
