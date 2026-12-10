@@ -7,6 +7,7 @@ from sasdata.ascii_reader_metadata import AsciiMetadataCategory
 from sasdata.data_io.importers.import_ascii import AsciiImporter, AsciiReaderParams
 from sasdata.data_io.importers.import_hdf5 import HDF5Importer
 from sasdata.data_io.importers.import_xml import XmlImporter
+from sasdata.quantities.quantity import Quantity
 from sasdata.quantities.units import per_angstrom, per_nanometer
 from sasdata.trend import Trend
 from test import local_data_finder, local_mumag_finder
@@ -23,6 +24,11 @@ hdf_file = local_data_finder("nxcansas_1Dand2D_multisasentry.h5")
 
 
 custom_test_directory = "custom_test"
+
+
+def as_values(contents) -> np.ndarray:
+    """The numbers in a piece of raw metadata, which may be an array or a Quantity"""
+    return np.asarray(contents.value if isinstance(contents, Quantity) else contents)
 
 
 def get_files_to_load(directory_name: str) -> list[str]:
@@ -66,8 +72,10 @@ def test_trend_build_from_hdf5_with_multiple_axes():
     assert not trend.is_manual_axis("run_number")
     assert trend.get_trend_values("run_number") == ["33837", "33837"]
     assert trend.get_trend_values("title") == ["MH4_5deg_16T_SLOW", "MH4_5deg_16T_SLOW"]
-    assert np.allclose(trend.get_trend_values("transmission")[0], trend.get_trend_values("transmission")[1])
-    assert np.allclose(trend.get_trend_values("wavelength")[0], trend.get_trend_values("wavelength")[1])
+    # Raw metadata without units is held as a unitless Quantity, so compare the values
+    for axis in ["transmission", "wavelength"]:
+        first, second = trend.get_trend_values(axis)[:2]
+        assert np.allclose(as_values(first), as_values(second))
 
 
 @pytest.mark.parametrize("directory_name", [mumag_test_directories[1]])
