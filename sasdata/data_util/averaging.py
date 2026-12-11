@@ -828,16 +828,15 @@ class WedgePhi(PolarROI):
         # eliminating errors when the ROI straddles the 2π -> 0 discontinuity.
         # Remember to transform back afterward as we're plotting against phi.
         phi_offset = self.phi_min
-        self.phi_min = 0.0
-        self.phi_max = (self.phi_max - phi_offset) % (TwoPi)
+        phi_span = (self.phi_max - phi_offset) % TwoPi
         self.phi_data = (self.phi_data - phi_offset) % (TwoPi)
 
         # Averaging takes place between angular and radial limits
         # When phi_max and phi_min have the same angle, ROI is a full circle.
-        if self.phi_max == 0:
+        if phi_span == 0:
             major_lims = None
         else:
-            major_lims = (self.phi_min, self.phi_max)
+            major_lims = (0.0, phi_span)
         minor_lims = (self.r_min, self.r_max)
 
         directional_average = DirectionalAverage(
@@ -850,12 +849,7 @@ class WedgePhi(PolarROI):
         phi_data, intensity, error = directional_average(data=self.data, err_data=self.err_data)
 
         # Compute phi bin starts to match legacy behaviour (Ring / old SectorPhi)
-        # phi_min has been normalized to 0 earlier; phi_offset stores original start.
-        if self.phi_max == 0:
-            # full circle
-            full_phi = np.linspace(0.0, TwoPi, self.nbins, endpoint=False)
-        else:
-            full_phi = np.linspace(self.phi_min, self.phi_max, self.nbins, endpoint=False)
+        full_phi = np.linspace(0.0, phi_span or TwoPi, self.nbins, endpoint=False)
 
         # Shift back to original phi range
         full_phi = (full_phi + phi_offset) % (TwoPi)
