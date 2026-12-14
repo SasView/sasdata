@@ -11,7 +11,7 @@ from h5py import Group as HDF5Group
 from sasdata.data import SasMeasurement
 from sasdata.data_backing import Dataset as SASDataDataset
 from sasdata.data_backing import Group as SASDataGroup
-from sasdata.data_io.importer import SNIFF_SIZE, Importer, Source_Type, read_header
+from sasdata.data_io.importer import SNIFF_SIZE, Importer, Source_Type, Value_Type, read_header
 from sasdata.dataset_types import one_dim, three_dim, two_dim
 from sasdata.metadata import (
     Aperture,
@@ -40,8 +40,10 @@ test_file = "../../../sasdata/example_data/2d_data/BAM_2D.h5"
 
 logger = logging.getLogger(__name__)
 
+Local_Value_Type = Value_Type | np.ndarray | bytes
 
-def decode_attribute(value):
+
+def decode_attribute(value: Local_Value_Type):
     """
     Give an attribute as text if it is text. HDF5 can store strings with a variable length (h5py gives ``str``) or with a
     fixed length (h5py gives ``bytes``), and arrays of either, so the same file written by different software may give
@@ -54,19 +56,19 @@ def decode_attribute(value):
     return value
 
 
-def attributes_of(node) -> dict:
+def attributes_of(node: HDF5Group) -> dict:
     """All the attributes of an HDF5 group or dataset, with strings decoded."""
     return {name: decode_attribute(node.attrs[name]) for name in node.attrs}
 
 
-def is_string_dtype(dtype) -> bool:
+def is_string_dtype(dtype: h5py.string_dtype) -> bool:
     """True for fixed length strings and variable length strings."""
     if dtype.kind in ("S", "U"):
         return True
     return dtype.kind == "O" and bool(dtype.metadata) and dtype.metadata.get("vlen") in (str, bytes)
 
 
-def recurse_hdf5(hdf5_entry):
+def recurse_hdf5(hdf5_entry: HDF5Dataset | HDF5Group):
     if isinstance(hdf5_entry, HDF5Dataset):
 
         attributes = attributes_of(hdf5_entry)
@@ -105,7 +107,7 @@ GET_UNITS_FROM_ELSEWHERE = units.meters
 VECTOR_COMPONENTS = ("x", "y", "z")
 
 
-def attribute_names(value) -> list[str]:
+def attribute_names(value: list) -> list[str]:
     """
     The names held in an attribute of a data group. These may be a single string, a comma separated string (``"Q,Q"``)
     or an array of strings (``["Q", "Q"]``), and h5py may give any of them as bytes.
