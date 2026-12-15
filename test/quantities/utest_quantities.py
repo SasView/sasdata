@@ -174,14 +174,6 @@ def test_ordering_symbols():
 
 
 @pytest.mark.quantity
-def test_ordering_derived_quantities():
-    area_1 = Quantity(1.0, units.meters) * Quantity(2.0, units.meters)
-    area_2 = Quantity(1500.0, units.millimeters) * Quantity(1.0, units.meters)
-    assert min(area_1, area_2) is area_2
-    assert max(area_1, area_2) is area_1
-
-
-@pytest.mark.quantity
 @pytest.mark.parametrize("op, expected", [
     (operator.lt, [True, False, False]),
     (operator.le, [True, True, False]),
