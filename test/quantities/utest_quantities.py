@@ -132,6 +132,38 @@ def test_equality():
     assert Quantity(1.0, units.angstroms) != Quantity(0.1, units.angstroms)
     assert Quantity(1.0, units.angstroms) == Quantity(1.0e-10, units.meters)
 
+
+@pytest.mark.quantity
+def test_ordering_converts_units():
+    smaller, larger = Quantity(1.0, units.meters), Quantity(1500.0, units.millimeters)
+    assert smaller < larger
+    assert smaller <= larger
+    assert larger > smaller
+    assert larger >= smaller
+    assert not larger < smaller
+    assert not larger <= smaller
+    assert not smaller > larger
+    assert not smaller >= larger
+
+
+@pytest.mark.quantity
+def test_ordering_arrays():
+    a = Quantity(np.array([1.0, 2.0, 3.0]), units.meters)
+    b = Quantity(np.array([1500.0, 2000.0, 2500.0]), units.millimeters)
+    assert np.array_equal(a < b, [True, False, False])
+
+
+@pytest.mark.quantity
+def test_ordering_incompatible_units():
+    with pytest.raises(UnitError):
+        Quantity(1.0, units.meters) < Quantity(1.0, units.seconds)
+
+
+@pytest.mark.quantity
+def test_ordering_non_quantity():
+    with pytest.raises(TypeError):
+        Quantity(1.0, units.meters) < 5
+
 @pytest.mark.quantity
 def test_explicit_format():
     value = Quantity(1.0, units.electronvolts)
