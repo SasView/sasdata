@@ -1,4 +1,5 @@
 import operator
+from enum import Enum, auto
 
 import numpy as np
 import pytest
@@ -135,30 +136,35 @@ def test_equality():
     assert Quantity(1.0, units.angstroms) == Quantity(1.0e-10, units.meters)
 
 
-# Each ordering operator, with the set of comparison outcomes (-1: less than, 0: equal, 1: greater than)
-# for which it should return True
+class Order(Enum):
+    LESS = auto()
+    EQUAL = auto()
+    GREATER = auto()
+
+
+# Each ordering operator, with the set of comparison outcomes for which it should return True
 ordering_operators = [
-    (operator.lt, {-1}),
-    (operator.le, {-1, 0}),
-    (operator.gt, {1}),
-    (operator.ge, {0, 1}),
+    (operator.lt, {Order.LESS}),
+    (operator.le, {Order.LESS, Order.EQUAL}),
+    (operator.gt, {Order.GREATER}),
+    (operator.ge, {Order.EQUAL, Order.GREATER}),
 ]
 
 
 @pytest.mark.quantity
 @pytest.mark.parametrize("op, true_for", ordering_operators)
 @pytest.mark.parametrize("value_1, units_1, value_2, units_2, outcome", [
-    (1, units.meters, 1500, units.millimeters, -1),
-    (1, units.meters, 1000, units.millimeters, 0),
-    (1, units.kilometers, 999, units.meters, 1),
-    (1, units.kilometers, 1000, units.meters, 0),
-    (1, units.angstroms, 0.1, units.nanometers, 0),
-    (2, units.angstroms, 0.1, units.nanometers, 1),
-    (1, units.hours, 59, units.minutes, 1),
-    (1, units.hours, 60, units.minutes, 0),
-    (1, units.inches, 1, units.feet, -1),
-    (1, units.feet, 12, units.inches, 0),
-    (-1, units.meters, -2, units.meters, 1),
+    (1, units.meters, 1500, units.millimeters, Order.LESS),
+    (1, units.meters, 1000, units.millimeters, Order.EQUAL),
+    (1, units.kilometers, 999, units.meters, Order.GREATER),
+    (1, units.kilometers, 1000, units.meters, Order.EQUAL),
+    (1, units.angstroms, 0.1, units.nanometers, Order.EQUAL),
+    (2, units.angstroms, 0.1, units.nanometers, Order.GREATER),
+    (1, units.hours, 59, units.minutes, Order.GREATER),
+    (1, units.hours, 60, units.minutes, Order.EQUAL),
+    (1, units.inches, 1, units.feet, Order.LESS),
+    (1, units.feet, 12, units.inches, Order.EQUAL),
+    (-1, units.meters, -2, units.meters, Order.GREATER),
 ])
 def test_ordering_converts_units(op, true_for, value_1, units_1, value_2, units_2, outcome):
     assert op(Quantity(value_1, units_1), Quantity(value_2, units_2)) == (outcome in true_for)
