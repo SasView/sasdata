@@ -30,7 +30,10 @@ class Dimensions:
     behave badly. In particular: moles and angular measures are dimensionless, and candelas are really a weighted
     measure of power.
 
-    We do however track angle and amount, because its really useful for formatting units
+    We do however track angle and amount, because its really useful for formatting units.
+    Pixels are tracked in the same way (pixel_hint). A pixel is a dimensionless count of detector elements, but a
+    position in pixel space is not the same thing as a plain number (the unit none), so they are kept apart. Pixel
+    units cannot be converted to or from any other unit.
 
     """
 
@@ -43,6 +46,7 @@ class Dimensions:
         temperature: int = 0,
         moles_hint: int = 0,
         angle_hint: int = 0,
+        pixel_hint: int = 0,
     ):
 
         self.length = length
@@ -52,10 +56,11 @@ class Dimensions:
         self.temperature = temperature
         self.moles_hint = moles_hint
         self.angle_hint = angle_hint
+        self.pixel_hint = pixel_hint
 
     @property
     def is_dimensionless(self):
-        """Is this dimension dimensionless (ignores moles_hint and angle_hint)"""
+        """Is this dimension dimensionless (ignores moles_hint, angle_hint and pixel_hint)"""
         return (
             self.length == 0
             and self.time == 0
@@ -77,6 +82,7 @@ class Dimensions:
             self.temperature + other.temperature,
             self.moles_hint + other.moles_hint,
             self.angle_hint + other.angle_hint,
+            self.pixel_hint + other.pixel_hint,
         )
 
     def __truediv__(self: Self, other: Self):
@@ -92,6 +98,7 @@ class Dimensions:
             self.temperature - other.temperature,
             self.moles_hint - other.moles_hint,
             self.angle_hint - other.angle_hint,
+            self.pixel_hint - other.pixel_hint,
         )
 
     def __pow__(self, power: int | float):
@@ -142,6 +149,11 @@ class Dimensions:
                 f"Cannot apply power of {frac} to unit with angle hint dimensionality of {self.angle_hint}"
             )
 
+        if self.pixel_hint % denominator != 0:
+            raise DimensionError(
+                f"Cannot apply power of {frac} to unit with pixel hint dimensionality of {self.pixel_hint}"
+            )
+
         return Dimensions(
             (self.length * numerator) // denominator,
             (self.time * numerator) // denominator,
@@ -150,6 +162,7 @@ class Dimensions:
             (self.temperature * numerator) // denominator,
             (self.moles_hint * numerator) // denominator,
             (self.angle_hint * numerator) // denominator,
+            (self.pixel_hint * numerator) // denominator,
         )
 
     def __eq__(self: Self, other: object) -> bool:
@@ -162,6 +175,7 @@ class Dimensions:
                 and self.temperature == other.temperature
                 and self.moles_hint == other.moles_hint
                 and self.angle_hint == other.angle_hint
+                and self.pixel_hint == other.pixel_hint
             )
 
         return NotImplemented
@@ -191,6 +205,9 @@ class Dimensions:
         if self.angle_hint < 0:
             two_powers += 64
 
+        if self.pixel_hint < 0:
+            two_powers += 128
+
         return (
             2**two_powers
             * 3 ** abs(self.length)
@@ -200,6 +217,7 @@ class Dimensions:
             * 13 ** abs(self.temperature)
             * 17 ** abs(self.moles_hint)
             * 19 ** abs(self.angle_hint)
+            * 23 ** abs(self.pixel_hint)
         )
 
     def __repr__(self):
@@ -212,6 +230,7 @@ class Dimensions:
             ("temperature", self.temperature),
             ("amount", self.moles_hint),
             ("angle", self.angle_hint),
+            ("pixel", self.pixel_hint),
         ]:
 
             if size == 0:
@@ -250,6 +269,14 @@ class Dimensions:
                 tokens.append("sr" + int_as_unicode_superscript(-1))
             case _:
                 tokens.append("rad" + int_as_unicode_superscript(self.angle_hint))
+
+        match self.pixel_hint:
+            case 0:
+                pass
+            case 1:
+                tokens.append("px")
+            case _:
+                tokens.append("px" + int_as_unicode_superscript(self.pixel_hint))
 
         return "".join(tokens)
 
@@ -644,7 +671,9 @@ UnitData = namedtuple(
         "moles_hint",
         "angle_hint",
         "magnitudes",
+        "pixel_hint",
     ],
+    defaults=[0],  # pixel_hint only needs to be given for pixel units
 )
 
 # Length, time, mass, current, temperature
@@ -858,6 +887,8 @@ non_si_dimensionless_units: list[UnitData] = [
     UnitData(
         "percent", "%", r"\%", "percent", "percent", 0.01, 0, 0, 0, 0, 0, 0, 0, []
     ),
+    # Pixel space: dimensionless, but not interchangeable with a plain number. See Dimensions.
+    UnitData("px", None, None, "pixel", "pixels", 1, 0, 0, 0, 0, 0, 0, 0, [], 1),
 ]
 
 non_si_units: list[UnitData] = non_si_dimensioned_units + non_si_dimensionless_units
@@ -879,6 +910,7 @@ aliases_2 = {
     "percent": ["%"],
     "deg": ["degr", "Deg", "degree", "degrees", "Degrees"],
     "none": ["Counts", "counts", "cnts", "Cnts", "a.u.", "fraction", "Fraction"],
+    "px": ["pix", "pixel", "pixels", "Pixel", "Pixels"],
     "K": ["C"],  # Ugh, cansas
 }
 
@@ -912,6 +944,7 @@ for unit_def in all_units:
         unit_def.temperature,
         unit_def.moles_hint,
         unit_def.angle_hint,
+        unit_def.pixel_hint,
     )
     current_unit = NamedUnit(
         unit_def.scale,
@@ -923,6 +956,7 @@ for unit_def in all_units:
             unit_def.temperature,
             unit_def.moles_hint,
             unit_def.angle_hint,
+            unit_def.pixel_hint,
         ),
         name=formatted_plural,
         ascii_symbol=unit_def.symbol,
@@ -987,6 +1021,7 @@ for unit_def in all_units:
             unit_def.temperature,
             unit_def.moles_hint,
             unit_def.angle_hint,
+            unit_def.pixel_hint,
         )
 
         current_unit = NamedUnit(
@@ -999,6 +1034,7 @@ for unit_def in all_units:
                 unit_def.temperature,
                 unit_def.moles_hint,
                 unit_def.angle_hint,
+                unit_def.pixel_hint,
             ),
             name=combined_name_plural,
             ascii_symbol=combined_symbol,
@@ -1236,6 +1272,7 @@ dimension_names = [
     ("angle", Dimensions(angle_hint=1)),
     ("solid_angle", Dimensions(angle_hint=2)),
     ("amount", Dimensions(moles_hint=1)),
+    ("pixel", Dimensions(pixel_hint=1)),
     ("concentration", Dimensions(length=-3, moles_hint=1)),
 ]
 
