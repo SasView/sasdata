@@ -1,3 +1,5 @@
+import operator
+
 import numpy as np
 import pytest
 
@@ -133,36 +135,91 @@ def test_equality():
     assert Quantity(1.0, units.angstroms) == Quantity(1.0e-10, units.meters)
 
 
-@pytest.mark.quantity
-def test_ordering_converts_units():
-    smaller, larger = Quantity(1.0, units.meters), Quantity(1500.0, units.millimeters)
-    assert smaller < larger
-    assert smaller <= larger
-    assert larger > smaller
-    assert larger >= smaller
-    assert not larger < smaller
-    assert not larger <= smaller
-    assert not smaller > larger
-    assert not smaller >= larger
+# Each ordering operator, with the set of comparison outcomes (-1: less than, 0: equal, 1: greater than)
+# for which it should return True
+ordering_operators = [
+    (operator.lt, {-1}),
+    (operator.le, {-1, 0}),
+    (operator.gt, {1}),
+    (operator.ge, {0, 1}),
+]
 
 
 @pytest.mark.quantity
-def test_ordering_arrays():
+@pytest.mark.parametrize("op, true_for", ordering_operators)
+@pytest.mark.parametrize("value_1, units_1, value_2, units_2, outcome", [
+    (1, units.meters, 1500, units.millimeters, -1),
+    (1, units.meters, 1000, units.millimeters, 0),
+    (1, units.kilometers, 999, units.meters, 1),
+    (1, units.kilometers, 1000, units.meters, 0),
+    (1, units.angstroms, 0.1, units.nanometers, 0),
+    (2, units.angstroms, 0.1, units.nanometers, 1),
+    (1, units.hours, 59, units.minutes, 1),
+    (1, units.hours, 60, units.minutes, 0),
+    (1, units.inches, 1, units.feet, -1),
+    (1, units.feet, 12, units.inches, 0),
+    (-1, units.meters, -2, units.meters, 1),
+])
+def test_ordering_converts_units(op, true_for, value_1, units_1, value_2, units_2, outcome):
+    assert op(Quantity(value_1, units_1), Quantity(value_2, units_2)) == (outcome in true_for)
+
+
+@pytest.mark.quantity
+def test_ordering_derived_quantities():
+    area_1 = Quantity(1.0, units.meters) * Quantity(2.0, units.meters)
+    area_2 = Quantity(1500.0, units.millimeters) * Quantity(1.0, units.meters)
+    assert min(area_1, area_2) is area_2
+    assert max(area_1, area_2) is area_1
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("op, expected", [
+    (operator.lt, [True, False, False]),
+    (operator.le, [True, True, False]),
+    (operator.gt, [False, False, True]),
+    (operator.ge, [False, True, True]),
+])
+def test_ordering_arrays(op, expected):
     a = Quantity(np.array([1.0, 2.0, 3.0]), units.meters)
     b = Quantity(np.array([1500.0, 2000.0, 2500.0]), units.millimeters)
-    assert np.array_equal(a < b, [True, False, False])
+    assert np.array_equal(op(a, b), expected)
 
 
 @pytest.mark.quantity
-def test_ordering_incompatible_units():
+@pytest.mark.parametrize("values_1, units_1, values_2, units_2, expected", [
+    ([5.0, 60.0], units.minutes, [1.0, 1.0], units.hours, [True, False]),
+    ([[1.0, 4.0], [2.0, 3.0]], units.kilometers, [[2000.0, 3000.0], [2000.0, 3000.0]], units.meters,
+     [[True, False], [False, False]]),
+    ([[1.0, 4.0], [2.0, 3.0]], units.meters, [[500.0, 5000.0], [2500.0, 2500.0]], units.millimeters,
+     [[False, True], [True, False]]),
+])
+def test_ordering_array_shapes_and_units(values_1, units_1, values_2, units_2, expected):
+    a = Quantity(np.array(values_1), units_1)
+    b = Quantity(np.array(values_2), units_2)
+    assert np.array_equal(a < b, expected)
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("op", [operator.lt, operator.le, operator.gt, operator.ge])
+@pytest.mark.parametrize("units_1, units_2", [
+    (units.meters, units.seconds),
+    (units.seconds, units.hertz),
+    (units.volts, units.amperes),
+    (units.watts, units.joules),
+    (units.meters, units.none),
+])
+def test_ordering_incompatible_units(op, units_1, units_2):
     with pytest.raises(UnitError):
-        Quantity(1.0, units.meters) < Quantity(1.0, units.seconds)
+        op(Quantity(1.0, units_1), Quantity(1.0, units_2))
 
 
 @pytest.mark.quantity
-def test_ordering_non_quantity():
+@pytest.mark.parametrize("op", [operator.lt, operator.le, operator.gt, operator.ge])
+@pytest.mark.parametrize("other", [5, 5.0, None, "5"])
+def test_ordering_non_quantity(op, other):
     with pytest.raises(TypeError):
-        Quantity(1.0, units.meters) < 5
+        op(Quantity(1.0, units.meters), other)
+
 
 @pytest.mark.quantity
 def test_explicit_format():
