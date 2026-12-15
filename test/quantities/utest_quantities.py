@@ -165,6 +165,15 @@ def test_ordering_converts_units(op, true_for, value_1, units_1, value_2, units_
 
 
 @pytest.mark.quantity
+def test_ordering_symbols():
+    smaller, larger = Quantity(1.0, units.meters), Quantity(1500.0, units.millimeters)
+    assert smaller < larger
+    assert smaller <= larger
+    assert larger > smaller
+    assert larger >= smaller
+
+
+@pytest.mark.quantity
 def test_ordering_derived_quantities():
     area_1 = Quantity(1.0, units.meters) * Quantity(2.0, units.meters)
     area_2 = Quantity(1500.0, units.millimeters) * Quantity(1.0, units.meters)
