@@ -126,6 +126,20 @@ class Averaging(unittest.TestCase):
         for i in range(17):
             self.assertEqual(o.ordinate.value[i], 1.0)
 
+    def test_wedgephi_reuses_angular_bounds(self):
+        for phi_range in ((Pi / 4, Pi / 2), (7 * Pi / 4, Pi / 4), (Pi / 4, Pi / 4 + TwoPi)):
+            with self.subTest(phi_range=phi_range):
+                wedge = WedgePhi(
+                    r_range=(self.qmin, 3 * self.qmin), phi_range=phi_range, nbins=10
+                )
+                first = wedge(self.data)
+                second = wedge(self.data)
+
+                np.testing.assert_allclose(second.x, first.x)
+                np.testing.assert_allclose(second.y, first.y)
+                np.testing.assert_allclose(second.dy, first.dy)
+                self.assertEqual((wedge.phi_min, wedge.phi_max), phi_range)
+
 
 class DataInfoTests(unittest.TestCase):
 

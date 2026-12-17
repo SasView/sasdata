@@ -743,6 +743,9 @@ class MetadataEncoder(json.JSONEncoder):
             case Quantity():
                 return {"value": obj.value, "units": obj.units.ascii_symbol}
             case ndarray():
+                # Ensure that the data is little-endian, no matter what the original format and
+                # data source; this standardises serialisation, as expected by the test suite
+                obj = np.asarray(obj, dtype=obj.dtype.newbyteorder('<'))
                 return {
                     "type": "ndarray",
                     "encoding": "base64",
