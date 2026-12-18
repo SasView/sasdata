@@ -6,11 +6,13 @@ import os
 
 import numpy as np
 
+from sasdata.deprecation import EXPORTER_URL, deprecated_function
 from sasdata.file_converter.cansas_writer import CansasWriter
 from sasdata.file_converter.nxcansas_writer import NXcanSASWriter
 from sasdata.file_converter.otoko_loader import OTOKOLoader
 
 
+@deprecated_function(None, None)
 def extract_ascii_data(filename):
     """
     Extracts data from a single-column ASCII file
@@ -55,6 +57,7 @@ def extract_ascii_data(filename):
     return np.array(data, dtype=np.float32)
 
 
+@deprecated_function(None, None)
 def extract_otoko_data(qfile, ifile):
     """
     Extracts data from a 1D OTOKO file
@@ -75,6 +78,7 @@ def extract_otoko_data(qfile, ifile):
     return qdata, iqdata
 
 
+@deprecated_function(None, None)
 def convert_2d_data(dataset, output, metadata):
     """
     Wrapper for the NX SAS writer call
@@ -87,6 +91,7 @@ def convert_2d_data(dataset, output, metadata):
     w.write(dataset, output)
 
 
+@deprecated_function("sasdata.data_io.exporter.Exporter", EXPORTER_URL)
 def convert_to_cansas(frame_data, filepath, run_name, single_file):
     """
     Saves an array of Data1D objects to a single CanSAS file with multiple
@@ -119,6 +124,7 @@ def convert_to_cansas(frame_data, filepath, run_name, single_file):
                          sasentry_attrs=entry_attrs)
 
 
+@deprecated_function(None, None)
 def toFloat(text):
     """
     Dumb string->float converter
