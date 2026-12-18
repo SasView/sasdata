@@ -24,6 +24,7 @@
 **/build
 /dist
 .mplconfig
+**/db.sqlite3
 
 # INSTALL.md recommends a venv that should not be committed
 venv
@@ -40,6 +41,11 @@ venv
 **/logs
 tests.log
 /.pytest_cache
+
+# Unit test / coverage reports
+htmlcov/
+.coverage
+.cache/
 
 # Installer files
 /installers/build
