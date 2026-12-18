@@ -11,6 +11,7 @@ import numpy as np
 from sasdata.data_util.loader_exceptions import FileContentsException
 from sasdata.dataloader.data_info import DataInfo, plottable_1D
 from sasdata.dataloader.filereader import FileReader
+from sasdata.deprecation import SESANS_IMPORTER_URL, deprecated_class
 
 # Check whether we have a converter available
 has_converter = True
@@ -20,6 +21,7 @@ except ImportError:
     has_converter = False
 
 
+@deprecated_class("sasdata.data_io.importers.import_sesans.SesansImporter", SESANS_IMPORTER_URL)
 class Reader(FileReader):
     """
     Class to load sesans files (6 columns).

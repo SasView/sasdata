@@ -16,10 +16,15 @@ import numpy as np
 from sasdata.data_util.nxsunit import Converter
 from sasdata.dataloader.data_info import DataInfo, Detector
 from sasdata.dataloader.filereader import FileReader
+from sasdata.deprecation import ASCII_EXPORTER_URL, ASCII_IMPORTER_URL, deprecated_class
 
 logger = logging.getLogger(__name__)
 
 
+@deprecated_class(
+    "sasdata.data_io.importers.import_ascii.AsciiImporter (loading) and sasdata.data_io.exporters.export_ascii.AsciiExporter (saving)",
+    f"{ASCII_IMPORTER_URL} and {ASCII_EXPORTER_URL}",
+)
 class Reader(FileReader):
     """
     Class to load IGOR reduced .ABS files

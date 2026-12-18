@@ -22,10 +22,12 @@ from sasdata.dataloader.data_info import (
     plottable_1D,
     plottable_2D,
 )
+from sasdata.deprecation import IMPORTER_URL, deprecated_class, deprecated_function
 
 logger = logging.getLogger(__name__)
 
 
+@deprecated_function(None, None)
 def decode(s):
     # Attempt to decode files using common encodings
     # *NB* windows-1252, aka cp1252, overlaps with most ASCII-style encodings
@@ -47,6 +49,10 @@ FIELDS_1D = 'x', 'y', 'dx', 'dy', 'dxl', 'dxw'
 FIELDS_2D = 'data', 'qx_data', 'qy_data', 'q_data', 'err_data', 'dqx_data', 'dqy_data', 'mask'
 
 
+@deprecated_class(
+    "a child class of sasdata.data_io.importer.Importer (implement can_import and load_data)",
+    IMPORTER_URL,
+)
 class FileReader:
     # String to describe the type of data this reader can load
     type_name = "ASCII"

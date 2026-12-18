@@ -2,8 +2,10 @@
 Information relating to the CanSAS data format. These constants are used in
 the cansas_reader.py file to read in any version of the cansas format.
 """
+from sasdata.deprecation import XML_IMPORTER_URL, deprecated_class
 
 
+@deprecated_class("sasdata.data_io.importers.import_xml.XmlImporter", XML_IMPORTER_URL)
 class CansasConstants:
     """
     The base class to define where all of the data is to be saved by cansas_reader.py.
@@ -416,6 +418,7 @@ class CansasConstants:
                     }
 
 
+@deprecated_class("sasdata.data_io.importers.import_xml.XmlImporter", XML_IMPORTER_URL)
 class CurrentLevel:
     """
     A helper class to hold information on where you are in the constants tree

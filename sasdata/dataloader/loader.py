@@ -30,6 +30,7 @@ from zipfile import ZipFile
 from sasdata.data_util.registry import ExtensionRegistry
 from sasdata.data_util.util import unique_preserve_order
 from sasdata.dataloader.data_info import Data1D, Data2D
+from sasdata.deprecation import EXPORTER_URL, IMPORTER_URL, deprecated_class
 
 # Default readers are defined in the readers sub-module
 from . import readers
@@ -37,6 +38,10 @@ from . import readers
 logger = logging.getLogger(__name__)
 
 
+@deprecated_class(
+    "sasdata.data_io.importer.Importer (loading) and sasdata.data_io.exporter.Exporter (saving)",
+    f"{IMPORTER_URL} and {EXPORTER_URL}",
+)
 class Registry(ExtensionRegistry):
     """
     Registry class for file format extensions.
@@ -312,6 +317,10 @@ class Registry(ExtensionRegistry):
                 logger.exception(msg)  # give other loaders a chance to succeed
 
 
+@deprecated_class(
+    "sasdata.data_io.importer.Importer (loading) and sasdata.data_io.exporter.Exporter (saving)",
+    f"{IMPORTER_URL} and {EXPORTER_URL}",
+)
 class Loader:
     """
     Utility class to use the Registry as a singleton.

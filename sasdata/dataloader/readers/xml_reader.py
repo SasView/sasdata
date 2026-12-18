@@ -22,12 +22,14 @@ from lxml import etree
 from lxml.builder import E
 
 from sasdata.dataloader.filereader import FileReader, decode
+from sasdata.deprecation import XML_IMPORTER_URL, deprecated_class, deprecated_function
 
 logger = logging.getLogger(__name__)
 
 PARSER = etree.ETCompatXMLParser(remove_comments=True, remove_pis=False)
 
 
+@deprecated_function(None, None)
 def uri_is_valid(x):
     """Check if a URI string is valid"""
     try:
@@ -37,6 +39,7 @@ def uri_is_valid(x):
         return False
 
 
+@deprecated_class("sasdata.data_io.importers.import_xml.XmlImporter", XML_IMPORTER_URL)
 class XMLreader(FileReader):
     """
     Generic XML read and write class. Mostly helper functions.

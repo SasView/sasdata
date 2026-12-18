@@ -17,10 +17,12 @@ import numpy as np
 
 from sasdata.data_util.manipulations import reader2D_converter
 from sasdata.dataloader.data_info import Data2D
+from sasdata.deprecation import deprecated_class
 
 logger = logging.getLogger(__name__)
 
 
+@deprecated_class(None, None)
 class Reader:
     """
     Example data manipulation

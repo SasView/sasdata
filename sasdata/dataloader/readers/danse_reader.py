@@ -19,6 +19,7 @@ import numpy as np
 from sasdata.data_util.loader_exceptions import DataReaderException, FileContentsException
 from sasdata.dataloader.data_info import DataInfo, Detector, plottable_2D
 from sasdata.dataloader.filereader import FileReader
+from sasdata.deprecation import deprecated_class
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ except ImportError:
     has_converter = False
 
 
+@deprecated_class(None, None)
 class Reader(FileReader):
     """
     Example data manipulation

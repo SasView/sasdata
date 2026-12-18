@@ -19,8 +19,10 @@ from sasdata.dataloader.data_info import (
     plottable_1D,
 )
 from sasdata.dataloader.readers.xml_reader import XMLreader
+from sasdata.deprecation import PDH_IMPORTER_URL, deprecated_class
 
 
+@deprecated_class("sasdata.data_io.importers.import_pdh.PdhImporter", PDH_IMPORTER_URL)
 class Reader(XMLreader):
     """
     A class for reading in Anton Paar .pdh files
