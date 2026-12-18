@@ -2,8 +2,10 @@ import os
 import time
 
 from sasdata.dataloader.readers.red2d_reader import Reader as Red2DReader
+from sasdata.deprecation import ASCII_EXPORTER_URL, deprecated_class
 
 
+@deprecated_class("sasdata.data_io.exporters.export_ascii.AsciiExporter", ASCII_EXPORTER_URL)
 class Red2DWriter(Red2DReader):
 
     def write(self, filename, data, thread):

@@ -4,6 +4,7 @@ ASCII 2D Loader
 import numpy as np
 
 from sasdata.dataloader.data_info import Data2D
+from sasdata.deprecation import deprecated_class
 
 # ISIS 2D ASCII File Format
 # http://www.isis.stfc.ac.uk/instruments/loq/software/colette-ascii-file-format-descriptions9808.pdf
@@ -20,6 +21,7 @@ from sasdata.dataloader.data_info import Data2D
 # List of qy points
 # numqx numqy scale
 
+@deprecated_class(None, None)
 class ASCII2DLoader:
 
     def __init__(self, data_path):

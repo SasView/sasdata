@@ -17,8 +17,10 @@ from sasdata.data_util.loader_exceptions import FileContentsException
 from sasdata.data_util.nxsunit import Converter
 from sasdata.dataloader.data_info import Data2D, DataInfo, Detector, plottable_2D
 from sasdata.dataloader.filereader import FileReader
+from sasdata.deprecation import ASCII_EXPORTER_URL, ASCII_IMPORTER_URL, deprecated_class, deprecated_function
 
 
+@deprecated_function(None, None)
 def check_point(x_point: Any):
     """
     check point validity
@@ -30,6 +32,10 @@ def check_point(x_point: Any):
         return 0
 
 
+@deprecated_class(
+    "sasdata.data_io.importers.import_ascii.AsciiImporter (loading) and sasdata.data_io.exporters.export_ascii.AsciiExporter (saving) for 2D data",
+    f"{ASCII_IMPORTER_URL} and {ASCII_EXPORTER_URL}",
+)
 class Reader(FileReader):
     """ Simple data reader for Igor data files """
     # File type

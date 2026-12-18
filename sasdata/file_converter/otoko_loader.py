@@ -14,7 +14,10 @@ except ImportError:
 
 import numpy as np
 
+from sasdata.deprecation import deprecated_class
 
+
+@deprecated_class(None, None)
 class CStyleStruct:
     """A nice and easy way to get "C-style struct" functionality."""
     def __init__(self, **kwds):
@@ -25,12 +28,14 @@ class OTOKOParsingError(Exception):
     pass
 
 
+@deprecated_class(None, None)
 class OTOKOData:
     def __init__(self, q_axis, data_axis):
         self.q_axis = q_axis
         self.data_axis = data_axis
 
 
+@deprecated_class(None, None)
 class OTOKOLoader:
 
     def __init__(self, qaxis_path, data_path):

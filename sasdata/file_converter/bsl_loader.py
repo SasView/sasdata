@@ -3,12 +3,14 @@ import os
 import numpy as np
 
 from sasdata.dataloader.data_info import Data2D
+from sasdata.deprecation import deprecated_class
 
 
 class BSLParsingError(Exception):
     pass
 
 
+@deprecated_class(None, None)
 class BSLLoader:
     """
     Loads 2D SAS data from a BSL file.
