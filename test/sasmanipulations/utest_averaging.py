@@ -5,6 +5,7 @@ import numpy as np
 from sasdata.data import SasMeasurement, sasdata_reader2D_converter
 from sasdata.data_io.importers.import_ascii import AsciiImporter
 from sasdata.data_io.importers.import_hdf5 import HDF5Importer
+from sasdata.data_util.averaging import WedgePhi
 from sasdata.data_util.manipulations import (
     Boxavg,
     Boxsum,
@@ -135,9 +136,9 @@ class Averaging(unittest.TestCase):
                 first = wedge(self.data)
                 second = wedge(self.data)
 
-                np.testing.assert_allclose(second.x, first.x)
-                np.testing.assert_allclose(second.y, first.y)
-                np.testing.assert_allclose(second.dy, first.dy)
+                np.testing.assert_allclose(second.ordinate.value, first.ordinate.value)
+                for abscissa2, abscissa1 in zip(second.abscissae.axes, first.abscissae.axes):
+                    np.testing.assert_allclose(abscissa2.value, abscissa1.value)
                 self.assertEqual((wedge.phi_min, wedge.phi_max), phi_range)
 
 
