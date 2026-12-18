@@ -1,3 +1,6 @@
+import operator
+from enum import Enum, auto
+
 import numpy as np
 import pytest
 
@@ -131,6 +134,87 @@ def test_equality():
     assert Quantity(1.0, units.angstroms) == Quantity(0.1, units.nanometers)
     assert Quantity(1.0, units.angstroms) != Quantity(0.1, units.angstroms)
     assert Quantity(1.0, units.angstroms) == Quantity(1.0e-10, units.meters)
+
+
+class Order(Enum):
+    LESS = auto()
+    EQUAL = auto()
+    GREATER = auto()
+
+
+# Each ordering operator, with the set of comparison outcomes for which it should return True
+ordering_operators = [
+    (operator.lt, {Order.LESS}),
+    (operator.le, {Order.LESS, Order.EQUAL}),
+    (operator.gt, {Order.GREATER}),
+    (operator.ge, {Order.EQUAL, Order.GREATER}),
+]
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("op, true_for", ordering_operators)
+@pytest.mark.parametrize("value_1, units_1, value_2, units_2, outcome", [
+    (1, units.meters, 1500, units.millimeters, Order.LESS),
+    (1, units.meters, 1000, units.millimeters, Order.EQUAL),
+    (1, units.kilometers, 999, units.meters, Order.GREATER),
+    (1, units.kilometers, 1000, units.meters, Order.EQUAL),
+    (1, units.angstroms, 0.1, units.nanometers, Order.EQUAL),
+    (2, units.angstroms, 0.1, units.nanometers, Order.GREATER),
+    (1, units.hours, 59, units.minutes, Order.GREATER),
+    (1, units.hours, 60, units.minutes, Order.EQUAL),
+    (1, units.inches, 1, units.feet, Order.LESS),
+    (1, units.feet, 12, units.inches, Order.EQUAL),
+    (-1, units.meters, -2, units.meters, Order.GREATER),
+])
+def test_ordering_converts_units(op, true_for, value_1, units_1, value_2, units_2, outcome):
+    assert op(Quantity(value_1, units_1), Quantity(value_2, units_2)) == (outcome in true_for)
+
+
+@pytest.mark.quantity
+def test_ordering_symbols():
+    smaller, larger = Quantity(1.0, units.meters), Quantity(1500.0, units.millimeters)
+    assert smaller < larger
+    assert smaller <= larger
+    assert larger > smaller
+    assert larger >= smaller
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("values_1, units_1, values_2, units_2, expected", [
+    ([1.0, 2.0, 3.0], units.meters, [1500.0, 2000.0, 2500.0], units.millimeters, [True, False, False]),
+    ([5.0, 60.0], units.minutes, [1.0, 1.0], units.hours, [True, False]),
+    ([[1.0, 4.0], [2.0, 3.0]], units.kilometers, [[2000.0, 3000.0], [2000.0, 3000.0]], units.meters,
+     [[True, False], [False, False]]),
+    ([[1.0, 4.0], [2.0, 3.0]], units.meters, [[500.0, 5000.0], [2500.0, 2500.0]], units.millimeters,
+     [[False, True], [True, False]]),
+])
+def test_ordering_arrays(values_1, units_1, values_2, units_2, expected):
+    a = Quantity(np.array(values_1), units_1)
+    b = Quantity(np.array(values_2), units_2)
+    assert np.array_equal(a < b, expected)
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("op", [operator.lt, operator.le, operator.gt, operator.ge])
+@pytest.mark.parametrize("units_1, units_2", [
+    (units.meters, units.seconds),
+    (units.seconds, units.hertz),
+    (units.volts, units.amperes),
+    (units.watts, units.joules),
+    (units.meters, units.none),
+])
+def test_ordering_incompatible_units(op, units_1, units_2):
+    with pytest.raises(UnitError):
+        op(Quantity(1.0, units_1), Quantity(1.0, units_2))
+
+
+@pytest.mark.quantity
+@pytest.mark.parametrize("op", [operator.lt, operator.le, operator.gt, operator.ge])
+@pytest.mark.parametrize("other", [5, 5.0, None, "5"])
+def test_ordering_non_quantity(op, other):
+    with pytest.raises(TypeError):
+        op(Quantity(1.0, units.meters), other)
+
 
 @pytest.mark.quantity
 def test_explicit_format():

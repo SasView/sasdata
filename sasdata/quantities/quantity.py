@@ -1,6 +1,8 @@
 import hashlib
 import json
 import math
+import operator
+from collections.abc import Callable
 from typing import Any, Self, TypeVar, Union
 
 import h5py
@@ -1705,6 +1707,30 @@ class Quantity[QuantityType]:
 
     def __eq__(self: Self, other: Self) -> bool | np.ndarray:
         return self.value == other.in_units_of(self.units)
+
+    def _compare(
+        self, other: Self, op: Callable[[QuantityType, QuantityType], bool | np.ndarray]
+    ) -> bool | np.ndarray:
+        """Apply a comparison operator to the raw values, after converting the
+        other operand into this quantity's units."""
+        if not isinstance(other, Quantity):
+            # This tells Python that we can't run the comparison on the types,
+            # and makes Python return a type error rather than failing with a
+            # more obscure error.
+            return NotImplemented
+        return op(self.value, other.in_units_of(self.units))
+
+    def __lt__(self, other: Self) -> bool | np.ndarray:
+        return self._compare(other, operator.lt)
+
+    def __le__(self, other: Self) -> bool | np.ndarray:
+        return self._compare(other, operator.le)
+
+    def __gt__(self, other: Self) -> bool | np.ndarray:
+        return self._compare(other, operator.gt)
+
+    def __ge__(self, other: Self) -> bool | np.ndarray:
+        return self._compare(other, operator.ge)
 
     def __mul__(self: Self, other: ArrayLike | Self) -> Self:
         if isinstance(other, Quantity):
