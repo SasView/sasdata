@@ -10,7 +10,25 @@ from sasdata import dataset_types
 from sasdata.abscissa import Abscissa
 from sasdata.dataset_types import DatasetType
 from sasdata.metadata import DerivedMetadata, Metadata, MetadataEncoder
-from sasdata.quantities.quantity import Quantity
+from sasdata.quantities.quantity import NamedQuantity, Quantity
+
+
+def _rebuild_quantity(quantity: Quantity, reshape) -> Quantity:
+    """
+    A copy of a quantity (and its standard error, if it has one) with its values passed through ``reshape``.
+    Named quantities stay named quantities. Anything else (including quantities derived from others, whose values are
+    calculated) becomes a plain quantity holding the values.
+    """
+    value = reshape(np.asarray(quantity.value))
+    error = reshape(np.asarray(quantity.standard_error.value)) if quantity.has_error else None
+    if type(quantity) is NamedQuantity:
+        return NamedQuantity(
+            name=quantity.name, value=value, units=quantity.units, standard_error=error, id_header=quantity._id_header
+        )
+    return Quantity(
+        value, quantity.units, standard_error=error, hash_seed=quantity._hash_seed, name=quantity.name,
+        id_header=quantity._id_header,
+    )
 
 
 class SasData:
@@ -82,7 +100,7 @@ class SasMeasurement(SasData):
         # validate data contents
         if not all([key in dataset_type.optional or key in dataset_type.required for key in data_contents]):
             raise ValueError(f"Columns don't match the dataset type: {[key for key in data_contents]}")
-        self._data_contents = data_contents
+        self._data_contents, self._shape = self._flatten(data_contents, dataset_type)
         self._verbose = verbose
 
         if metadata:
@@ -97,6 +115,72 @@ class SasMeasurement(SasData):
         # Components that need to be organised after creation
         self._mask = None  # TODO: fill out
         self.model_requirements = None  # TODO: fill out
+
+    @staticmethod
+    def _flatten(
+        data_contents: dict[str, Quantity], dataset_type: DatasetType
+    ) -> tuple[dict[str, Quantity], tuple[int, ...]]:
+        """
+        Data with more than one dimension (2D and 3D data) is stored as one dimensional arrays, so every such dataset
+        has the same layout whatever file it came from, and the shape of the data is kept separately.
+
+        Returns the contents, flattened, and the native shape of the data. Anything that doesn't have the same shape as
+        the intensity (e.g. a single value) is left alone.
+        """
+        # Contents that haven't been turned into quantities yet (e.g. dictionaries from JSON) can't be reshaped
+        quantities = {key: value for key, value in data_contents.items() if isinstance(value, Quantity)}
+        reference = quantities.get("I")
+        if reference is None and quantities:
+            reference = next(iter(quantities.values()))
+        shape = tuple(np.shape(reference.value)) if reference is not None else ()
+        if dataset_type not in (dataset_types.two_dim, dataset_types.three_dim) or len(shape) <= 1:
+            return data_contents, shape
+
+        # Axes can be given once along each dimension of a grid (Qx of length 2 and Qy of length 5 for 2 x 5 data).
+        # Every point needs a value of each axis to be flat, so those are expanded to the whole grid.
+        axes = [axis for axis in ("Qx", "Qy", "Qz") if axis in quantities][: len(shape)]
+        data_contents = dict(data_contents)
+        for dimension, axis in enumerate(axes):
+            quantity = quantities[axis]
+            if np.ndim(quantity.value) == 1 and np.shape(quantity.value)[0] == shape[dimension] != int(np.prod(shape)):
+                grid = [1] * len(shape)
+                grid[dimension] = shape[dimension]
+                data_contents[axis] = _rebuild_quantity(
+                    quantity, lambda values: np.broadcast_to(values.reshape(grid), shape)
+                )
+
+        flattened = {}
+        for key, quantity in data_contents.items():
+            if isinstance(quantity, Quantity) and tuple(np.shape(quantity.value)) == shape:
+                quantity = _rebuild_quantity(quantity, np.ravel)
+            flattened[key] = quantity
+        return flattened, shape
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        """The shape the data had in its source (e.g. the detector grid for 2D data). Its arrays are all flat."""
+        return self._shape
+
+    @property
+    def is_flattened(self) -> bool:
+        """True if the data was stored with more than one dimension and has been flattened"""
+        return len(self._shape) > 1
+
+    def in_native_shape(self, key: str) -> Quantity:
+        """
+        The quantity called ``key`` (and its standard error) reshaped to the shape of the data in its source.
+        Quantities that don't have a value for every point, which were never flattened, are returned as they are.
+
+        The arrays are views of the stored data, not copies, so they should not be changed in place.
+        """
+        quantity = self._data_contents[key]
+        if self.is_flattened and isinstance(quantity, Quantity) and np.size(quantity.value) == int(np.prod(self._shape)) and np.ndim(quantity.value) == 1:
+            return _rebuild_quantity(quantity, lambda values: np.reshape(values, self._shape))
+        return quantity
+
+    def native_contents(self) -> dict[str, Quantity]:
+        """All the quantities of the data in the shape of the source (see :meth:`in_native_shape`)"""
+        return {key: self.in_native_shape(key) for key in self._data_contents}
 
     # TODO: Handle the other data types.
     @property

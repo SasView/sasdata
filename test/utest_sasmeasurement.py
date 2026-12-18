@@ -48,10 +48,17 @@ def test_2d(qx, qy, i, basic_metadata):
 
     data = SasMeasurement("TestData", data_contents, two_dim, basic_metadata, True)
 
+    # Multi-dimensional data is stored flat, with the shape kept. Axes given once for each dimension of a grid are
+    # expanded to a value for every point.
+    expected_qx, expected_qy = (qx, qy) if qx.ndim == i.ndim else np.meshgrid(qx, qy, indexing="ij")
+    assert data.shape == i.shape
     assert data.abscissae.dimensionality == 2
-    assert (data.abscissae.axes[0].value == qx).all()
-    assert (data.abscissae.axes[1].value == qy).all()
-    assert (data.ordinate == i_quantity).all()
+    assert (data.abscissae.axes[0].value == expected_qx.reshape(-1)).all()
+    assert (data.abscissae.axes[1].value == expected_qy.reshape(-1)).all()
+    assert (data.ordinate.value == i.reshape(-1)).all()
+    assert (data.in_native_shape("I").value == i).all()
+    assert (data.in_native_shape("Qx").value == expected_qx).all()
+    assert (data.in_native_shape("Qy").value == expected_qy).all()
 
 
 @pytest.mark.parametrize(
@@ -81,11 +88,14 @@ def test_3d(qx, qy, qz, i, basic_metadata):
 
     data = SasMeasurement("TestData", data_contents, three_dim, basic_metadata, True)
 
+    expected = (qx, qy, qz) if qx.ndim == i.ndim else np.meshgrid(qx, qy, qz, indexing="ij")
+    assert data.shape == i.shape
     assert data.abscissae.dimensionality == 3
-    assert (data.abscissae.axes[0].value == qx).all()
-    assert (data.abscissae.axes[1].value == qy).all()
-    assert (data.abscissae.axes[2].value == qz).all()
-    assert (data.ordinate == i_quantity).all()
+    for axis, name, values in zip(data.abscissae.axes, ["Qx", "Qy", "Qz"], expected):
+        assert (axis.value == values.reshape(-1)).all()
+        assert (data.in_native_shape(name).value == values).all()
+    assert (data.ordinate.value == i.reshape(-1)).all()
+    assert (data.in_native_shape("I").value == i).all()
 
 
 def test_deduce_qz(basic_metadata):
