@@ -147,7 +147,7 @@ ordering_operators = [
     (operator.lt, {Order.LESS}),
     (operator.le, {Order.LESS, Order.EQUAL}),
     (operator.gt, {Order.GREATER}),
-    (operator.ge, {Order.EQUAL, Order.GREATER}),
+    (operator.ge, {Order.GREATER, Order.EQUAL}),
 ]
 
 
