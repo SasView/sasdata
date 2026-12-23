@@ -16,13 +16,13 @@ from lxml import etree
 
 from sasdata.data import SasMeasurement
 from sasdata.data_io.exporter import Exporter, ExportError, default_file_mode
-from sasdata.data_io.exporters import AsciiExporter, CanSASXmlExporter, CsvExporter, NXcanSASExporter
+from sasdata.data_io.exporters import AsciiExporter, CanSASXmlExporter, CsvExporter, NXcanSASExporter, SesansExporter
 from sasdata.data_io.importer import Importer
 from sasdata.dataloader.data_info import Data1D, Data2D
 from sasdata.dataloader.loader import Loader
 from sasdata.dataset_types import one_dim, sesans, two_dim
 from sasdata.quantities import units
-from sasdata.quantities.quantity import NamedQuantity
+from sasdata.quantities.quantity import NamedQuantity, Quantity
 from sasdata.quantities.units import Unit
 from test import local_data_finder, local_sesans_finder
 
@@ -166,10 +166,10 @@ def assert_legacy_matches(original: SasMeasurement, legacy: Data1D | Data2D):
 class TestExporterSelection:
     def test_registry(self):
         exporters = Exporter.exporters()
-        for exporter in (NXcanSASExporter, CanSASXmlExporter, AsciiExporter, CsvExporter):
+        for exporter in (NXcanSASExporter, CanSASXmlExporter, AsciiExporter, CsvExporter, SesansExporter):
             assert exporter in exporters
             assert issubclass(exporter, Exporter)
-        assert len(exporters) == 4
+        assert len(exporters) == 5
 
     @pytest.mark.parametrize("filename, expected", [
         ("data.h5", NXcanSASExporter),
@@ -180,6 +180,7 @@ class TestExporterSelection:
         ("data.txt", AsciiExporter),
         ("data.dat", AsciiExporter),
         ("data.csv", CsvExporter),
+        ("data.ses", SesansExporter),
         ("data", None),
         ("data.unknown", None),
     ])
@@ -194,6 +195,8 @@ class TestExporterSelection:
         ("xml", CanSASXmlExporter),
         ("ASCII", AsciiExporter),
         ("csv", CsvExporter),
+        ("SESANS", SesansExporter),
+        ("ses", SesansExporter),
         (CsvExporter, CsvExporter),
         ("not a format", None),
     ])
@@ -524,3 +527,104 @@ def test_csv_headings(tmp_path):
     lines = destination.read_text().splitlines()
     assert "Q(nm^-1),I(cm^-1),dI(cm^-1),dQ(nm^-1)" in lines
     assert len(lines[-1].split(",")) == 4
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# SESANS
+# ----------------------------------------------------------------------------------------------------------------------
+
+SESANS_FILES = ["sphere2micron.ses", "sphere_isis.ses"]
+
+
+def load_sesans(filename: str) -> dict[str, SasMeasurement]:
+    return Importer.load(local_sesans_finder(filename))
+
+
+def assert_same_sesans(original: SasMeasurement, imported: SasMeasurement):
+    assert imported.dataset_type == sesans
+    assert set(imported._data_contents) == set(original._data_contents)
+    for name, quantity in original._data_contents.items():
+        result = imported[name]
+        assert np.allclose(quantity.in_units_of(result.units), result.value)
+        if quantity.has_error:
+            assert np.allclose(quantity.standard_error.in_units_of(result.units), result.standard_error.value)
+
+
+@pytest.mark.parametrize("filename", SESANS_FILES)
+def test_sesans_round_trip(tmp_path, filename):
+    data = load_sesans(filename)
+    destination = tmp_path / "exported.ses"
+    assert Exporter().export_data({destination: data}) == []
+    assert Importer.find_importer(destination).name == "SESANS"
+    original, imported = first(data), first(Importer.load(destination))
+    assert_same_sesans(original, imported)
+    # The summary covers the title, sample and SESANS process terms
+    assert imported.summary() == original.summary()
+
+
+@pytest.mark.parametrize("filename", SESANS_FILES)
+def test_sasview_can_load_sesans(tmp_path, filename):
+    original = first(load_sesans(filename))
+    destination = tmp_path / "exported.ses"
+    SesansExporter.export(original, destination)
+    legacy = legacy_load(destination)[0]
+    contents = original._data_contents
+    assert np.allclose(legacy.x, contents["SpinEchoLength"].in_units_of(units.angstroms))
+    assert np.allclose(legacy.y, contents["Depolarisation"].value)
+    assert np.allclose(legacy.dy, contents["Depolarisation"].standard_error.value)
+    assert legacy.isSesans
+    assert np.allclose(legacy.source.wavelength, contents["Wavelength"].in_units_of(units.angstroms))
+    assert legacy.sample.thickness == pytest.approx(original.metadata.sample.thickness.in_units_of(units.centimeters))
+
+
+def test_sesans_keeps_extra_header_values(tmp_path):
+    destination = tmp_path / "exported.ses"
+    SesansExporter.export(load_sesans("sphere2micron.ses"), destination)
+    header = destination.read_text().split("BEGIN_DATA")[0].splitlines()
+    assert header[0].split() == ["FileFormatVersion", "1.0"]
+    assert any(line.split()[:2] == ["Operator", "CPD"] for line in header)
+
+
+def test_sesans_units_converted(tmp_path):
+    """Spin echo length and wavelength are written in the same units, as SasView requires"""
+    original = first(load_sesans("sphere_isis.ses"))
+    contents = original._data_contents
+    contents["SpinEchoLength"] = contents["SpinEchoLength"].to_units_of(units.nanometers)
+    destination = tmp_path / "converted.ses"
+    SesansExporter.export(original, destination)
+    header = destination.read_text().split("BEGIN_DATA")[0]
+    assert "SpinEchoLength_unit     nm" in header
+    assert "Wavelength_unit         nm" in header
+    assert_same_sesans(original, first(Importer.load(destination)))
+    assert np.allclose(legacy_load(destination)[0].x, contents["SpinEchoLength"].in_units_of(units.angstroms))
+
+
+def test_sesans_without_depolarisation_error(tmp_path):
+    """SasView needs a Depolarisation_error column, so one is written even if there are no errors"""
+    original = first(load_sesans("sphere_isis.ses"))
+    depolarisation = original._data_contents["Depolarisation"]
+    original._data_contents["Depolarisation"] = Quantity(depolarisation.value, depolarisation.units)
+    destination = tmp_path / "no_error.ses"
+    SesansExporter.export(original, destination)
+    assert "Depolarisation_error" in destination.read_text()
+    assert np.allclose(legacy_load(destination)[0].dy, 0)
+
+
+def test_sesans_requires_thickness(tmp_path):
+    original = first(load_sesans("sphere_isis.ses"))
+    original.metadata.sample.thickness = None
+    errors = Exporter().export_data({tmp_path / "data.ses": original})
+    assert len(errors) == 1 and "thickness" in errors[0]
+    assert not (tmp_path / "data.ses").exists()
+
+
+def test_sesans_requires_acceptance(tmp_path):
+    original = first(load_sesans("sphere_isis.ses"))
+    original.metadata.process = []
+    errors = Exporter().export_data({tmp_path / "data.ses": original})
+    assert len(errors) == 1 and "acceptance" in errors[0]
+
+
+def test_sesans_exporter_rejects_other_data(tmp_path):
+    errors = Exporter().export_data({tmp_path / "data.ses": make_1d()})
+    assert len(errors) == 1 and "only supports" in errors[0]
