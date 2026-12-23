@@ -14,6 +14,7 @@ from urllib.request import urlopen
 from sasdata.data_util.loader_exceptions import NoKnownLoaderException
 from sasdata.data_util.util import unique_preserve_order
 from sasdata.dataloader import readers as all_readers
+from sasdata.deprecation import IMPORTER_URL, deprecated_class, deprecated_function
 
 # TYPE_CHECKING hides imports at runtime: https://docs.python.org/3/library/typing.html#typing.TYPE_CHECKING
 # Imports used here are only used for type checking, but would create a circular import, otherwise.
@@ -25,6 +26,10 @@ DEPRECATION_MESSAGE = ("\rThe extension, {}, of the file, {}, suggests the data 
                        "was made, but, should it be successful, SasView cannot guarantee the accuracy of the data.")
 
 
+@deprecated_function(
+    "sasdata.data_io.importer.Importer.import_data, which returns errors alongside the data",
+    IMPORTER_URL,
+)
 def create_empty_data_with_errors(path: str | Path, errors: list[Exception]):
     """Create a Data1D instance that only holds errors and a filepath. This allows all file paths to return a common
     data type, regardless if the data loading was successful or a failure."""
@@ -35,6 +40,7 @@ def create_empty_data_with_errors(path: str | Path, errors: list[Exception]):
     return [data_object]
 
 
+@deprecated_class("sasdata.data_io.importer.Importer", IMPORTER_URL)
 class CustomFileOpen:
     """Custom context manager to fetch file contents depending on where the file is located."""
     def __init__(self, filename, mode='rb'):
@@ -62,6 +68,7 @@ class CustomFileOpen:
             self.fd.close()
 
 
+@deprecated_class("sasdata.data_io.importer.Importer", IMPORTER_URL)
 class ExtensionRegistry:
     """
     Associate a file loader with an extension.

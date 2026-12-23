@@ -28,6 +28,7 @@ from sasdata.dataloader.data_info import (
 )
 from sasdata.dataloader.readers.cansas_constants import CansasConstants
 from sasdata.dataloader.readers.xml_reader import XMLreader
+from sasdata.deprecation import XML_EXPORTER_URL, XML_IMPORTER_URL, deprecated_class, deprecated_function
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,10 @@ CANSAS_NS = CONSTANTS.names
 ALLOW_ALL = True
 
 
+@deprecated_class(
+    "sasdata.data_io.importers.import_xml.XmlImporter (loading) and sasdata.data_io.exporters.export_xml.CanSASXmlExporter (saving)",
+    f"{XML_IMPORTER_URL} and {XML_EXPORTER_URL}",
+)
 class Reader(XMLreader):
     cansas_version = "1.1"
     base_ns = "{cansas1d/1.1}"
@@ -1376,6 +1381,7 @@ class Reader(XMLreader):
 # DO NOT REMOVE Called by outside packages:
 #    sas.sasgui.perspectives.invariant.invariant_state
 #    sas.sasgui.perspectives.fitting.pagestate
+@deprecated_function(None, None)
 def get_content(location, node):
     """
     Get the first instance of the content of a xpath location.
@@ -1394,6 +1400,7 @@ def get_content(location, node):
 
 # DO NOT REMOVE Called by outside packages:
 #    sas.sasgui.perspectives.fitting.pagestate
+@deprecated_function(None, None)
 def write_node(doc, parent, name, value, attr=None):
     """
     :param doc: document DOM
@@ -1415,6 +1422,7 @@ def write_node(doc, parent, name, value, attr=None):
         return True
     return False
 
+@deprecated_function(None, None)
 def getattrchain(obj, chain, default=None):
     """Like getattr, but the attr may contain multiple parts separated by '.'"""
     for part in chain.split('.'):
@@ -1424,6 +1432,7 @@ def getattrchain(obj, chain, default=None):
             return default
     return obj
 
+@deprecated_function(None, None)
 def setattrchain(obj, chain, value):
     """Like setattr, but the attr may contain multiple parts separated by '.'"""
     parts = list(chain.split('.'))

@@ -26,8 +26,10 @@ from math import fabs
 import numpy as np
 
 from sasdata.data_util.uncertainty import Uncertainty
+from sasdata.deprecation import DATA_URL, METADATA_URL, deprecated_class, deprecated_function
 
 
+@deprecated_class("sasdata.data.SasData", DATA_URL)
 class plottable_1D:
     """
     Data1D is a place holder for 1D plottables.
@@ -84,6 +86,7 @@ class plottable_1D:
         self._yunit = unit
 
 
+@deprecated_class("sasdata.data.SasData", DATA_URL)
 class plottable_2D:
     """
     Data2D is a place holder for 2D plottables.
@@ -164,6 +167,7 @@ class plottable_2D:
         self._zunit = unit
 
 
+@deprecated_class("sasdata.metadata.Vec3", METADATA_URL)
 class Vector:
     """
     Vector class to hold multi-dimensional objects
@@ -193,6 +197,7 @@ class Vector:
         return msg
 
 
+@deprecated_class("sasdata.metadata.Detector", METADATA_URL)
 class Detector:
     """
     Class to hold detector information
@@ -248,6 +253,7 @@ class Detector:
         return _str
 
 
+@deprecated_class("sasdata.metadata.Aperture", METADATA_URL)
 class Aperture:
     # Name
     name = None
@@ -266,6 +272,7 @@ class Aperture:
         self.size = Vector()
 
 
+@deprecated_class("sasdata.metadata.Collimation", METADATA_URL)
 class Collimation:
     """
     Class to hold collimation information
@@ -293,6 +300,7 @@ class Collimation:
         return _str
 
 
+@deprecated_class("sasdata.metadata.Source", METADATA_URL)
 class Source:
     """
     Class to hold source information
@@ -358,6 +366,7 @@ MUON = 'muon'
 ELECTRON = 'electron'
 
 
+@deprecated_class("sasdata.metadata.Sample", METADATA_URL)
 class Sample:
     """
     Class to hold the sample description
@@ -411,6 +420,7 @@ class Sample:
         return _str
 
 
+@deprecated_class("sasdata.metadata.Process", METADATA_URL)
 class Process:
     """
     Class that holds information about the processes
@@ -452,6 +462,7 @@ class Process:
         return _str
 
 
+@deprecated_class(None, None)
 class TransmissionSpectrum:
     """
     Class that holds information about transmission spectrum
@@ -487,6 +498,7 @@ class TransmissionSpectrum:
         return _str
 
 
+@deprecated_class("sasdata.metadata.Metadata", METADATA_URL)
 class DataInfo:
     """
     Class to hold the data read from a file.
@@ -731,6 +743,7 @@ class DataInfo:
         return self._perform_union(other)
 
 
+@deprecated_class("sasdata.data.SasData (a SasMeasurement)", DATA_URL)
 class Data1D(plottable_1D, DataInfo):
     """
     1D data class
@@ -971,6 +984,7 @@ class Data1D(plottable_1D, DataInfo):
         return result
 
 
+@deprecated_class("sasdata.data.SasData (a SasMeasurement)", DATA_URL)
 class Data2D(plottable_2D, DataInfo):
     """
     2D data class
@@ -1234,6 +1248,7 @@ class Data2D(plottable_2D, DataInfo):
         return result
 
 
+@deprecated_function("sasdata.data.sasdata_reader2D_converter", DATA_URL)
 def reader2D_converter(data2d: Data2D | None = None) -> Data2D:
     """
     convert old 2d format opened by IhorReader or danse_reader
@@ -1271,6 +1286,7 @@ def reader2D_converter(data2d: Data2D | None = None) -> Data2D:
     return output
 
 
+@deprecated_function("sasdata.data.SasData and sasdata.metadata.Metadata", DATA_URL)
 def combine_data_info_with_plottable(data, datainfo):
     """
     A function that combines the DataInfo data in self.current_datainto with a

@@ -6,6 +6,7 @@ import h5py
 import numpy as np
 
 from sasdata.dataloader.data_info import Data1D, Data2D
+from sasdata.deprecation import HDF5_EXPORTER_URL, deprecated_class
 
 PROBES = ['neutron', 'x-ray', 'muon', 'electron', 'ultraviolet',
           'visible light', 'positron', 'proton']
@@ -15,6 +16,7 @@ TYPES = ['Spallation Neutron Source', 'UV Plasma Source', 'Free-Electron Laser',
          'Rotating Anode X-ray', 'Optical Laser', 'Fixed Tube X-ray']
 
 
+@deprecated_class("sasdata.data_io.exporters.export_nxcansas.NXcanSASExporter", HDF5_EXPORTER_URL)
 class NXcanSASWriter:
     """
     A class for writing in NXcanSAS data files. Any number of data sets may be

@@ -24,10 +24,12 @@ from sasdata.dataloader.data_info import (
     plottable_2D,
 )
 from sasdata.dataloader.filereader import FileReader, decode
+from sasdata.deprecation import HDF5_EXPORTER_URL, HDF5_IMPORTER_URL, deprecated_class, deprecated_function
 
 logger = logging.getLogger(__name__)
 
 
+@deprecated_function(None, None)
 def h5attr(node, key, default=None):
     value = node.attrs.get(key, default)
     if isinstance(value, np.ndarray) and value.dtype.char == 'S':
@@ -38,6 +40,10 @@ def h5attr(node, key, default=None):
         return decode(value)
 
 
+@deprecated_class(
+    "sasdata.data_io.importers.import_hdf5.HDF5Importer (loading) and sasdata.data_io.exporters.export_nxcansas.NXcanSASExporter (saving)",
+    f"{HDF5_IMPORTER_URL} and {HDF5_EXPORTER_URL}",
+)
 class Reader(FileReader):
     """
     A class for reading in NXcanSAS data files. The current implementation has

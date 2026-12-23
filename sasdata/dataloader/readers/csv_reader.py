@@ -5,10 +5,15 @@
 import logging
 
 from sasdata.dataloader.readers.ascii_reader import Reader as ASCIIReader
+from sasdata.deprecation import ASCII_EXPORTER_URL, ASCII_IMPORTER_URL, deprecated_class
 
 logger = logging.getLogger(__name__)
 
 
+@deprecated_class(
+    "sasdata.data_io.importers.import_ascii.AsciiImporter (loading) and sasdata.data_io.exporters.export_ascii.CsvExporter (saving)",
+    f"{ASCII_IMPORTER_URL} and {ASCII_EXPORTER_URL}",
+)
 class Reader(ASCIIReader):
     """
     Class to load CSV files (2, 3 or 4 columns) built off the ASCII reader.

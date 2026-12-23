@@ -1,7 +1,9 @@
 from sasdata.dataloader.data_info import Data1D
 from sasdata.dataloader.readers.cansas_reader import Reader as CansasReader
+from sasdata.deprecation import XML_EXPORTER_URL, deprecated_class
 
 
+@deprecated_class("sasdata.data_io.exporters.export_xml.CanSASXmlExporter", XML_EXPORTER_URL)
 class CansasWriter(CansasReader):
 
     def write(self, filename, frame_data, sasentry_attrs=None):

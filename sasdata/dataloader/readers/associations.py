@@ -15,6 +15,8 @@ The readers are tried in order they appear when reading a file.
 #############################################################################
 import logging
 
+from sasdata.deprecation import IMPORTER_URL, deprecated_function
+
 from . import (
     abs_reader,
     anton_paar_saxs_reader,
@@ -53,6 +55,10 @@ GENERIC_READERS = [
 ]
 
 
+@deprecated_function(
+    "sasdata.data_io.importer.Importer, which identifies files by content and registers its child classes automatically",
+    IMPORTER_URL,
+)
 def read_associations(loader, settings=None):
     """
     Use the specified settings dictionary to associate readers to file extension.
@@ -71,6 +77,10 @@ def read_associations(loader, settings=None):
             logger.warning(msg)
 
 
+@deprecated_function(
+    "sasdata.data_io.importer.Importer, which identifies files by content and registers its child classes automatically",
+    IMPORTER_URL,
+)
 def get_fallback_readers(settings=None, use_defaults=True):
     # type: ([FileReader], bool) -> [callable]
     """
