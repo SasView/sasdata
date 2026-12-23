@@ -27,19 +27,38 @@ one_dim = DatasetType(
 two_dim = DatasetType(
             name="2D I vs Q",
             required=["Qx", "Qy", "I"],
-            optional=["dQx", "dQy", "dI", "Qz", "ShadowFactor", "mask"],
+            optional=["dQx", "dQy", "dQz", "dI", "Qz", "ShadowFactor", "mask"],
             expected_orders=[
                 ["Qx", "Qy", "I"],
                 ["Qx", "Qy", "I", "dI"],
                 ["Qx", "Qy", "dQx", "dQy", "I", "dI"]])
 
+three_dim = DatasetType(
+            name="3D I vs Q",
+            required=["Qx", "Qy", "Qz", "I"],
+            optional=["dQx", "dQy", "dQz", "dI", "ShadowFactor", "mask"],
+            expected_orders=[
+                ["Qx", "Qy", "Qz", "I"],
+                ["Qx", "Qy", "Qz", "I", "dI"],
+                ["Qx", "Qy", "Qz", "dQx", "dQy", "dQz", "I", "dI"]])
+
+angle_dim = DatasetType(
+            name="I vs Phi",
+            required=["Phi", "I"],
+            optional=["dI", "dPhi", "Shadowfactor"],
+            expected_orders=[
+                ["Phi", "I", "dI"],
+                ["Phi", "dPhi", "I", "dI"]])
+
 sesans = DatasetType(
     name="SESANS",
     required=["SpinEchoLength", "Depolarisation", "Wavelength"],
     optional=["Transmission", "Polarisation"],
-    expected_orders=[["z", "G"]])
+    expected_orders=[["SpinEchoLength", "Depolarisation", "Wavelength"]])
 
-dataset_types = {dataset.name for dataset in [one_dim, two_dim, sesans]}
+# Dataset types that can be selected when loading data (e.g. in the ASCII dialog), by name, in the order they should be
+# shown. This is a dict rather than a set so that the order is fixed. three_dim isn't included.
+dataset_types: dict[str, DatasetType] = {dataset.name: dataset for dataset in [one_dim, two_dim, angle_dim, sesans]}
 
 
 #
@@ -59,6 +78,7 @@ unit_kinds = {
     "dQx": units.inverse_length,
     "dQy": units.inverse_length,
     "dQz": units.inverse_length,
+    "Phi": units.angle,
     "SpinEchoLength": units.length,
     "Depolarisation": units.inverse_volume,
     "Wavelength": units.length,

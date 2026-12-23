@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Self, TypeVar
 
@@ -27,7 +27,7 @@ class Dataset[DataType]:
         s += f"{indent*(indent_amount+1)}{shorten_string(str(self.data))}\n"
         for key in self.attributes:
             value = self.attributes[key]
-            if isinstance(value, (Group | Dataset)):
+            if isinstance(value, (Group, Dataset)):
                 value_string = value.summary(indent_amount+1, indent)
             else:
                 value_string = f"{indent * (indent_amount+1)}{key}: {shorten_string(repr(value))}\n"
@@ -36,10 +36,40 @@ class Dataset[DataType]:
 
         return s
 
+    @staticmethod
+    def deserialise_json(json_data: dict) -> "Dataset":
+        name = json_data["name"]
+        data = "" # TODO: figure out QuantityType serialisation
+        attributes = {}
+        for key in json_data["attributes"]:
+            value = json_data["attributes"][key]
+            if isinstance(value, dict):
+                attributes[key] = Dataset.deserialise_json(value)
+            else:
+                attributes[key] = value
+        return Dataset(name, data, attributes)
+
+    def serialise_json(self):
+        content = {
+            "name": self.name,
+            "data": "", # TODO: figure out QuantityType serialisation
+            "attributes": {},
+            "type": "dataset"
+        }
+        for key in self.attributes:
+            value = self.attributes[key]
+            if isinstance(value, (Group, Dataset)):
+                content["attributes"]["key"] = value.serialise_json()
+            else:
+                content["attributes"]["key"] = value
+        return content
+
 @dataclass
 class Group:
     name: str
     children: dict[str, Self | Dataset]
+    # The attributes of the group, which for NXcanSAS data say how its datasets fit together (I_axes, mask, ...)
+    attributes: dict[str, Self | str] = field(default_factory=dict)
 
     def summary(self, indent_amount: int=0, indent="  "):
         s = f"{indent*indent_amount}{self.name.split("/")[-1]}:\n"
@@ -47,6 +77,27 @@ class Group:
             s += self.children[key].summary(indent_amount+1, indent)
 
         return s
+
+    @staticmethod
+    def deserialise_json(json_data: dict) -> "Group":
+        name = json_data["name"]
+        children = {}
+        for key in json_data["children"]:
+            value = json_data["children"][key]
+            if value["type"] == "group":
+                children[key] = Group.deserialise_json(value)
+            else:
+                children[key] = Dataset.deserialise_json(value)
+        return Group(name, children)
+
+    def serialise_json(self):
+        return {
+            "name": self.name,
+            "children": {
+                key: self.children[key].serialise_json() for key in self.children
+            },
+            "type": "group"
+        }
 
 class Function:
     """ Representation of a (data driven) function, such as I vs Q """
