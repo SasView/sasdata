@@ -91,7 +91,8 @@ class NXcanSASExporter(Exporter):
         """Write the quantities of a dataset to a SASdata group."""
         contents = {name: quantity for name, quantity in datum._data_contents.items()}
         axes = AXES[datum.dataset_type.name]
-        shape = grid_shape(contents, axes)
+        # Use the shape the data was loaded with, and only guess it for flat lists of points
+        shape = datum.shape if datum.is_flattened else grid_shape(contents, axes)
 
         group.attrs["signal"] = "I"
         group.attrs["I_axes"] = ",".join(axes)
