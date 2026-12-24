@@ -24,6 +24,7 @@ named_units_for_testing = [
     ("Å", units.angstroms),
     ("%", units.percent),
     ("per_centimeter", units.per_centimeter),
+    ("", units.none)
 ]
 
 latex_units_for_testing = [
