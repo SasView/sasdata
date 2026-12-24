@@ -354,7 +354,7 @@ class NamedUnit(Unit):
         self,
         si_scaling_factor: float,
         dimensions: Dimensions,
-        name: str | None = None,
+        name: str,
         ascii_symbol: str | None = None,
         latex_symbol: str | None = None,
         symbol: str | None = None,
@@ -397,7 +397,7 @@ class NamedUnit(Unit):
         """Check if any representation of the unit begins with the prefix string"""
         prefix = prefix.lower()
         return (
-            (self.name is not None and self.name.lower().startswith(prefix))
+            self.name.lower().startswith(prefix)
             or (
                 self.ascii_symbol is not None
                 and self.ascii_symbol.lower().startswith(prefix)
@@ -426,7 +426,10 @@ class UnknownUnit(NamedUnit):
         self._unit = NamedUnit(1, Dimensions(), "")  # Unitless
 
         super().__init__(
-            si_scaling_factor=1, dimensions=self._unit.dimensions, symbol=self._name()
+            si_scaling_factor=1,
+            dimensions=self._unit.dimensions,
+            name=self._name(),
+            symbol=self._name(),
         )
 
     @staticmethod
