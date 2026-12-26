@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 
 import sasdata.dataloader.data_info as data_info
+from sasdata.data_util import averaging
 from sasdata.data_util.averaging import WedgePhi
 from sasdata.data_util.manipulations import (
     Boxavg,
@@ -121,6 +122,33 @@ class Averaging(unittest.TestCase):
                 np.testing.assert_allclose(second.y, first.y)
                 np.testing.assert_allclose(second.dy, first.dy)
                 self.assertEqual((wedge.phi_min, wedge.phi_max), phi_range)
+
+    def test_sectors_reuse_angular_bounds(self):
+        # An intensity that depends on the angle shows which region is averaged
+        phi = np.arctan2(self.data.qy_data, self.data.qx_data)
+        self.data.data = 2.0 + np.cos(phi) + np.sin(2 * phi)
+        r_range = (self.qmin, self.qmax)
+        for phi_range in ((Pi / 4, Pi / 2), (7 * Pi / 4, Pi / 4)):
+            slicers = (
+                averaging.SectorQ(r_range=r_range, phi_range=phi_range, nbins=10, fold=True),
+                averaging.SectorQ(r_range=r_range, phi_range=phi_range, nbins=10, fold=False),
+                averaging.WedgeQ(r_range=r_range, phi_range=phi_range, nbins=10),
+            )
+            for slicer in slicers:
+                with self.subTest(slicer=type(slicer).__name__, phi_range=phi_range):
+                    first = slicer(self.data)
+                    second = slicer(self.data)
+
+                    np.testing.assert_allclose(second.x, first.x)
+                    np.testing.assert_allclose(second.y, first.y)
+                    np.testing.assert_allclose(second.dy, first.dy)
+                    self.assertEqual((slicer.phi_min, slicer.phi_max), phi_range)
+
+            with self.subTest(slicer="Sectorcut", phi_range=phi_range):
+                cut = averaging.Sectorcut(phi_range=phi_range)
+                first = cut(self.data)
+                np.testing.assert_array_equal(cut(self.data), first)
+                self.assertEqual((cut.phi_min, cut.phi_max), phi_range)
 
 
 class DataInfoTests(unittest.TestCase):
