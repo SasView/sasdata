@@ -619,14 +619,13 @@ class SectorQ(PolarROI):
         # eliminating errors when the ROI straddles the 2π -> 0 discontinuity.
         # We won't need to convert back later because we're plotting against Q.
         phi_offset = self.phi_min
-        self.phi_min = 0.0
-        self.phi_max = (self.phi_max - phi_offset) % (TwoPi)
+        phi_span = (self.phi_max - phi_offset) % TwoPi
         self.phi_data = (self.phi_data - phi_offset) % (TwoPi)
 
         major_lims = (self.r_min, self.r_max)
-        minor_lims = (self.phi_min, self.phi_max)
+        minor_lims = (0.0, phi_span)
         # Secondary region of interest covers angles on opposite side of origin
-        minor_lims_alt = (self.phi_min + Pi, self.phi_max + Pi)
+        minor_lims_alt = (Pi, phi_span + Pi)
 
         primary_region = DirectionalAverage(
             major_axis=self.q_data,
@@ -745,17 +744,16 @@ class WedgeQ(PolarROI):
         # eliminating errors when the ROI straddles the 2π -> 0 discontinuity.
         # We won't need to convert back later because we're plotting against Q.
         phi_offset = self.phi_min
-        self.phi_min = 0.0
-        self.phi_max = (self.phi_max - phi_offset) % (TwoPi)
+        phi_span = (self.phi_max - phi_offset) % TwoPi
         self.phi_data = (self.phi_data - phi_offset) % (TwoPi)
 
         # Averaging takes place between radial and angular limits
         major_lims = (self.r_min, self.r_max)
         # When phi_max and phi_min have the same angle, ROI is a full circle.
-        if self.phi_max == 0:
+        if phi_span == 0:
             minor_lims = None
         else:
-            minor_lims = (self.phi_min, self.phi_max)
+            minor_lims = (0.0, phi_span)
 
         directional_average = DirectionalAverage(
             major_axis=self.q_data,
@@ -1008,13 +1006,12 @@ class Sectorcut(PolarROI):
         q_data = np.sqrt(data2D.qx_data * data2D.qx_data + data2D.qy_data * data2D.qy_data)
 
         phi_offset = self.phi_min
-        self.phi_min = 0.0
-        self.phi_max = (self.phi_max - phi_offset) % (TwoPi)
+        phi_span = (self.phi_max - phi_offset) % TwoPi
         self.phi_data = (self.phi_data - phi_offset) % (TwoPi)
         phi_shifted = self.phi_data - Pi
 
         # Determine angular bounds for both upper and lower half of image
-        phi_min_angle, phi_max_angle = (self.phi_min, self.phi_max)
+        phi_min_angle, phi_max_angle = (0.0, phi_span)
 
         # Determine regions of interest
         out_radial = (self.r_min <= q_data) & (self.r_max > q_data)
